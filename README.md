@@ -57,6 +57,47 @@ Po wylogowaniu i ponownym logowaniu rola będzie aktywna.
 - **Planowanie trasy**: zaznacz zamówienia checkboxami → drag&drop kolejności → eksport do Google Maps jako link nawigacyjny
 - Auto-podział na kilka linków przy >10 punktach (limit Google Maps URL)
 
+### Kierowcy (Driver tracking)
+Osobny panel pod `/driver/login` z własnym kontem (`Driver`, niezależnym od `User`).
+- Admin tworzy kierowców w panelu **Kierowcy** (`/admin/drivers`).
+- Admin przypisuje kierowcę do trasy w **Zaplanowane trasy** → szczegóły trasy.
+- Po ustawieniu statusu trasy na **w realizacji**, kierowca widzi trasę w swoim panelu.
+- **GPS**: kierowca otwiera trasę w telefonie → przeglądarka wysyła pozycję co ~45 s
+  (`navigator.geolocation.watchPosition`), wymaga zgody na lokalizację.
+- **Dystans trasy** liczony raz przez OSRM (domyślnie publiczny `router.project-osrm.org`,
+  można podmienić zmienną `OSRM_BASE_URL` na własny kontener).
+- **Ślad (track)**: rolling buffer max 100 ostatnich pozycji; przyrost przebytego
+  dystansu liczony haversine lokalnie.
+- **Podgląd admina**: w szczegółach aktywnej trasy pojawia się panel śledzenia
+  (status online, dystans przebyte/całkowite, ostatnia aktualizacja, % odhaczonych
+  przystanków). Pełne dane: `GET /api/routes/:id/track`.
+- Kierowca odhacza przystanki w swoim panelu (`PATCH /api/driver/routes/:id/stop/:i/complete`),
+  co automatycznie zmienia status zamówienia na `dostarczone`.
+
+#### Endpointy API kierowców
+- `POST /api/driver-auth/login` — logowanie kierowcy (zwraca JWT z `role: 'driver'`)
+- `GET  /api/driver-auth/me` — profil zalogowanego kierowcy
+- `GET  /api/driver/routes` — moje aktywne trasy (zaplanowane + w realizacji)
+- `GET  /api/driver/routes/:id` — szczegóły mojej trasy (z danymi trackingowymi)
+- `POST /api/driver/routes/:id/position` — raport pozycji `{ lat, lng, heading?, speed?, accuracy?, recordedAt? }`
+- `PATCH /api/driver/routes/:id/stop/:stopIndex/complete` — toggle odhaczenia przystanku
+- `GET  /api/routes/:id/track` — pełne dane śledzenia dla admina
+- `GET/POST/PUT/DELETE /api/drivers` — CRUD kierowców (admin+)
+
+#### Migracja `driverId` (User → Driver)
+Wcześniej `routeSchema.driverId` wskazywało na `User`. Po zmianie referencji na `Driver`
+stare ID zostają (bez błędu — po prostu `populate`/lookup zwróci null). Aby podmienić
+stare ID na konta `Driver`:
+
+```js
+// Dla każdej trasy ze starym driverId:
+// 1. Znajdź User po starym driverId → pobierz email/imię.
+// 2. Utwórz lub znajdź Driver o tym samym emailu.
+// 3. Zaktualizuj route.driverId na ID tego Drivera.
+```
+Skrypt jednorazowy można napisać wzorując się na `server/seed.js`. Nowe trasy korzystają
+już poprawnie z modelu `Driver`.
+
 ---
 
 ## Stack
@@ -69,6 +110,7 @@ Po wylogowaniu i ponownym logowaniu rola będzie aktywna.
 | Mapa | Leaflet + OpenStreetMap |
 | Geokodowanie | Nominatim (OSM) |
 | Routing trasy | Google Maps Directions URL |
+| Dystans/śledzenie kierowcy | OSRM (`router.project-osrm.org`), `navigator.geolocation` |
 
 ---
 

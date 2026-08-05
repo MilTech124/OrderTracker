@@ -11,7 +11,7 @@ export default function EditRouteModal({ route, onClose, onSaved }) {
   const [stops, setStops] = useState([]);
 
   const [vehicles, setVehicles] = useState([]);
-  const [users, setUsers] = useState([]);
+  const [drivers, setDrivers] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -24,7 +24,7 @@ export default function EditRouteModal({ route, onClose, onSaved }) {
     setStops(route.stops || []);
     setError('');
     api.get('/vehicles').then((r) => setVehicles(r.data)).catch(() => {});
-    api.get('/users').then((r) => setUsers(r.data)).catch(() => {});
+    api.get('/drivers').then((r) => setDrivers(r.data)).catch(() => {});
   }, [route]);
 
   if (!route) return null;
@@ -103,7 +103,7 @@ export default function EditRouteModal({ route, onClose, onSaved }) {
               <UserRound size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <select className="input pl-9" value={driverId} onChange={(e) => setDriverId(e.target.value)}>
                 <option value="">— bez kierowcy —</option>
-                {users.map((u) => (
+                {drivers.map((u) => (
                   <option key={u.id} value={u.id}>{u.fullName || u.email}</option>
                 ))}
               </select>

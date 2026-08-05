@@ -1,0 +1,34 @@
+const mongoose = require('mongoose');
+
+// Kierowca — osobne konto (login/hasło), niezależne od User.
+// Analogicznie do Vehicle: globalna kolekcja z companyId w dokumencie.
+// Trasy (routeSchema) referencjonują Driver przez driverId.
+const driverSchema = new mongoose.Schema(
+  {
+    companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true, default: null },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true },
+    fullName: { type: String, required: true, trim: true },
+    phone: { type: String, default: '' },
+    licenseNumber: { type: String, default: '' },
+    defaultVehicleId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle', default: null },
+    active: { type: Boolean, default: true },
+  },
+  { timestamps: true }
+);
+
+driverSchema.methods.toPublicJSON = function () {
+  return {
+    id: this._id,
+    companyId: this.companyId || null,
+    email: this.email,
+    fullName: this.fullName,
+    phone: this.phone || '',
+    licenseNumber: this.licenseNumber || '',
+    defaultVehicleId: this.defaultVehicleId || null,
+    active: this.active,
+    createdAt: this.createdAt,
+  };
+};
+
+module.exports = mongoose.model('Driver', driverSchema, 'drivers');

@@ -18,6 +18,8 @@ const stopSchema = new mongoose.Schema(
     lng: { type: Number, default: null },
     amount: { type: Number, default: null },
     deliveryDate: { type: Date, default: null },
+    // Odhaczenie przystanku przez kierowcę (data ukończenia)
+    completedAt: { type: Date, default: null },
   },
   { _id: false }
 );
@@ -27,7 +29,7 @@ const routeSchema = new mongoose.Schema(
     companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', index: true, default: null },
     title: { type: String, required: true, trim: true },
     vehicleId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle', default: null },
-    driverId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    driverId: { type: mongoose.Schema.Types.ObjectId, ref: 'Driver', default: null },
     status: {
       type: String,
       enum: ['zaplanowana', 'w_realizacji', 'zakonczona', 'anulowana'],
@@ -37,6 +39,35 @@ const routeSchema = new mongoose.Schema(
     // Snapshoty przystanków — trasa przeżywa edycje/usunięcia zamówień
     stops: { type: [stopSchema], default: [] },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+
+    // --- Tracking GPS kierowcy ---
+    // Bieżąca pozycja (nadpisywana przy każdym raporcie)
+    currentLocation: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+      heading: { type: Number, default: null },
+      speed: { type: Number, default: null }, // m/s
+      accuracy: { type: Number, default: null }, // metry
+      recordedAt: { type: Date, default: null }, // czas z urządzenia kierowcy
+      receivedAt: { type: Date, default: null }, // czas wpływu na serwer
+    },
+    // Rolling buffer ostatnich pozycji (max 100) — ślad na mapie
+    track: {
+      type: [
+        {
+          lat: Number,
+          lng: Number,
+          ts: Date,
+          speed: { type: Number, default: null },
+        },
+      ],
+      default: [],
+    },
+    distanceTraveledMeters: { type: Number, default: 0 },
+    // Dystans/czas całej trasy z OSRM (obliczane raz, przy pierwszym starcie)
+    routeDistanceMeters: { type: Number, default: null },
+    routeDurationSec: { type: Number, default: null },
+    lastPositionAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

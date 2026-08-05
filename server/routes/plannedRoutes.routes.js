@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Vehicle = require('../models/Vehicle');
-const User = require('../models/User');
+const Driver = require('../models/Driver');
 const { getRouteModel, getAllRouteModels } = require('../lib/getRouteModel');
 const { getOrderModel } = require('../lib/getOrderModel');
 const { authRequired, requireMinRole } = require('../middleware/auth');
@@ -33,6 +33,7 @@ function serializeStop(s) {
     lng: s.lng ?? null,
     amount: s.amount ?? null,
     deliveryDate: s.deliveryDate || null,
+    completedAt: s.completedAt || null,
   };
 }
 
@@ -41,6 +42,7 @@ function serializeRoute(r, { vehicleMap = new Map(), driverMap = new Map() } = {
   const stops = (obj.stops || []).map(serializeStop);
   const vehicle = obj.vehicleId ? vehicleMap.get(obj.vehicleId.toString()) || null : null;
   const driver = obj.driverId ? driverMap.get(obj.driverId.toString()) || null : null;
+  const completedStops = stops.filter((s) => s.completedAt).length;
   return {
     id: obj._id,
     companyId: obj.companyId || null,
@@ -49,11 +51,27 @@ function serializeRoute(r, { vehicleMap = new Map(), driverMap = new Map() } = {
     vehicleId: obj.vehicleId || null,
     vehicle: vehicle ? { id: vehicle._id, name: vehicle.name, plate: vehicle.plate } : null,
     driverId: obj.driverId || null,
-    driver: driver ? { id: driver._id, fullName: driver.fullName, email: driver.email } : null,
+    driver: driver
+      ? {
+          id: driver._id,
+          fullName: driver.fullName,
+          email: driver.email,
+          phone: driver.phone || '',
+          licenseNumber: driver.licenseNumber || '',
+        }
+      : null,
     plannedDate: obj.plannedDate || null,
     stops,
     stopsCount: stops.length,
+    completedStopsCount: completedStops,
     totalAmount: stops.reduce((sum, s) => sum + (s.amount || 0), 0),
+    // Tracking (podsumowanie — pełne dane przez /track)
+    currentLocation: obj.currentLocation || null,
+    distanceTraveledMeters: obj.distanceTraveledMeters || 0,
+    routeDistanceMeters: obj.routeDistanceMeters ?? null,
+    routeDurationSec: obj.routeDurationSec ?? null,
+    lastPositionAt: obj.lastPositionAt || null,
+    trackLength: (obj.track || []).length,
     createdBy: obj.createdBy || null,
     createdAt: obj.createdAt,
     updatedAt: obj.updatedAt,
@@ -66,7 +84,7 @@ async function buildLookupMaps(routes) {
   const driverIds = [...new Set(routes.map((r) => r.driverId?.toString()).filter(Boolean))];
   const [vehicles, drivers] = await Promise.all([
     vehicleIds.length ? Vehicle.find({ _id: { $in: vehicleIds } }).lean() : [],
-    driverIds.length ? User.find({ _id: { $in: driverIds } }).lean() : [],
+    driverIds.length ? Driver.find({ _id: { $in: driverIds } }).lean() : [],
   ]);
   return {
     vehicleMap: new Map(vehicles.map((v) => [v._id.toString(), v])),
@@ -271,6 +289,28 @@ router.patch('/:id/status', async (req, res, next) => {
 
     const maps = await buildLookupMaps([route]);
     res.json(serializeRoute(route, maps));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/routes/:id/track — pełne dane trackingowe (ślad, dystans, pozycja)
+router.get('/:id/track', async (req, res, next) => {
+  try {
+    const { route } = await findRoute(req);
+    if (!route) return res.status(404).json({ error: 'Nie znaleziono trasy' });
+    const obj = route.toObject ? route.toObject() : route;
+    res.json({
+      id: obj._id,
+      currentLocation: obj.currentLocation || null,
+      track: obj.track || [],
+      distanceTraveledMeters: obj.distanceTraveledMeters || 0,
+      routeDistanceMeters: obj.routeDistanceMeters ?? null,
+      routeDurationSec: obj.routeDurationSec ?? null,
+      lastPositionAt: obj.lastPositionAt || null,
+      completedStopsCount: (obj.stops || []).filter((s) => s.completedAt).length,
+      stopsCount: (obj.stops || []).length,
+    });
   } catch (err) {
     next(err);
   }

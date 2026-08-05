@@ -4,11 +4,15 @@ import {
   Truck, UserRound, Calendar, Banknote, AlertTriangle,
 } from 'lucide-react';
 import RouteMap from '../Map/RouteMap.jsx';
+import RouteTrackingInfo from './RouteTrackingInfo.jsx';
 import { buildRouteStages, formatAddress } from '../../lib/googleMapsLink.js';
 import { buildShareText } from '../../lib/routeShare.js';
 import { ROUTE_STATUS_LABEL } from '../../lib/routeStatus.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { isPremium } from '../../lib/plan.js';
 
 export default function RouteDetailsModal({ route, onClose }) {
+  const { user } = useAuth();
   const [completedStages, setCompletedStages] = useState([]);
   const [shareStatus, setShareStatus] = useState('idle');
 
@@ -100,6 +104,13 @@ export default function RouteDetailsModal({ route, onClose }) {
         <div className="h-64 md:h-80 shrink-0 border-b border-slate-100">
           <RouteMap stops={stops} backgroundOrders={[]} />
         </div>
+
+        {/* Śledzenie kierowcy (gdy przypisany i trasa aktywna) */}
+        {route.driver && route.status === 'w_realizacji' && (
+          <div className="px-5 pt-4 shrink-0">
+            <RouteTrackingInfo routeId={route.id} locked={!isPremium(user?.companyPlan)} />
+          </div>
+        )}
 
         {/* Etapy (multi-stage) */}
         {isMultiStage && (

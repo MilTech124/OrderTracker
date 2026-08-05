@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Building2, Users, Plus, Pencil, Trash2, Check, X,
-  ChevronDown, ChevronUp, Loader2, ShieldCheck, User, Shield
+  ChevronDown, ChevronUp, Loader2, ShieldCheck, User, Shield, Crown
 } from 'lucide-react';
 import { api } from '../lib/api.js';
 
@@ -94,6 +94,17 @@ export default function SuperAdminDashboard() {
       setCompanies(companies.filter((x) => x.id !== c.id));
       loadUsers(); // odśwież userów (companyName może się zmienić)
     } catch (e) { setError(e.response?.data?.error || e.message); }
+  }
+
+  // Przełącznik planu firmy (basic <-> premium). Brak płatności — ręczna zmiana.
+  async function togglePlan(c) {
+    const next = c.plan === 'premium' ? 'basic' : 'premium';
+    try {
+      const { data } = await api.patch(`/companies/${c.id}/plan`, { plan: next });
+      setCompanies(companies.map((x) => (x.id === c.id ? { ...x, plan: data.plan } : x)));
+    } catch (e) {
+      setError(e.response?.data?.error || e.message);
+    }
   }
 
   // ── Użytkownicy ───────────────────────────────────────────────────────────
@@ -233,23 +244,47 @@ export default function SuperAdminDashboard() {
             <p className="text-sm text-slate-400 text-center py-6">Brak firm. Dodaj pierwszą.</p>
           ) : (
             <div className="divide-y divide-slate-100">
-              {companies.map((c) => (
-                <div key={c.id} className="flex items-center gap-3 py-3">
-                  <Building2 size={18} className="text-slate-400 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <InlineInput value={c.name} placeholder="Nazwa firmy" onSave={(name) => renameCompany(c.id, name)} />
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {c.userCount} użytkownik{c.userCount === 1 ? '' : c.userCount < 5 ? 'ów'.slice(0,-1)+'i' : 'ów'} · {c.orderCount} zamówień
-                    </p>
+              {companies.map((c) => {
+                const isPremium = c.plan === 'premium';
+                return (
+                  <div key={c.id} className="flex items-center gap-3 py-3">
+                    <Building2 size={18} className="text-slate-400 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <InlineInput value={c.name} placeholder="Nazwa firmy" onSave={(name) => renameCompany(c.id, name)} />
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
+                          isPremium
+                            ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-white shadow'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}>
+                          {isPremium && <Crown size={10} />}
+                          {isPremium ? 'Premium' : 'Podstawowy'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {c.userCount} użytkownik{c.userCount === 1 ? '' : c.userCount < 5 ? 'ów'.slice(0,-1)+'i' : 'ów'} · {c.orderCount} zamówień
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => togglePlan(c)}
+                      className={`text-xs px-2.5 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
+                        isPremium
+                          ? 'text-slate-500 bg-slate-100 hover:bg-slate-200'
+                          : 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200'
+                      }`}
+                      title={isPremium ? 'Przełącz na plan podstawowy' : 'Aktywuj plan Premium'}
+                    >
+                      {isPremium ? 'Wyłącz Premium' : 'Aktywuj Premium'}
+                    </button>
+                    <button
+                      onClick={() => deleteCompany(c)}
+                      className="text-red-400 hover:text-red-600 p-1.5 rounded hover:bg-red-50 transition-colors shrink-0"
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => deleteCompany(c)}
-                    className="text-red-400 hover:text-red-600 p-1.5 rounded hover:bg-red-50 transition-colors"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

@@ -1,7 +1,8 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext.jsx';
 import Navbar from './components/Layout/Navbar.jsx';
 import ProtectedRoute from './components/Layout/ProtectedRoute.jsx';
+import DriverProtectedRoute from './components/Layout/DriverProtectedRoute.jsx';
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import UserDashboard from './pages/UserDashboard.jsx';
@@ -9,9 +10,13 @@ import AdminDashboard from './pages/AdminDashboard.jsx';
 import AdminRoutes from './pages/AdminRoutes.jsx';
 import AdminUsers from './pages/AdminUsers.jsx';
 import AdminVehicles from './pages/AdminVehicles.jsx';
+import AdminDrivers from './pages/AdminDrivers.jsx';
 import AdminPlannedRoutes from './pages/AdminPlannedRoutes.jsx';
 import SuperAdminDashboard from './pages/SuperAdminDashboard.jsx';
 import Settings from './pages/Settings.jsx';
+import DriverLogin from './pages/driver/DriverLogin.jsx';
+import DriverDashboard from './pages/driver/DriverDashboard.jsx';
+import DriverActiveRoute from './pages/driver/DriverActiveRoute.jsx';
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -23,6 +28,34 @@ function HomeRedirect() {
 
 export default function App() {
   const { user } = useAuth();
+  const location = useLocation();
+  // Strony kierowcy renderują własny pełnoekranowy layout (bez adminowego Navbar).
+  const isDriverArea = location.pathname.startsWith('/driver');
+
+  if (isDriverArea) {
+    return (
+      <Routes>
+        <Route path="/driver/login" element={<DriverLogin />} />
+        <Route
+          path="/driver"
+          element={
+            <DriverProtectedRoute>
+              <DriverDashboard />
+            </DriverProtectedRoute>
+          }
+        />
+        <Route
+          path="/driver/route/:id"
+          element={
+            <DriverProtectedRoute>
+              <DriverActiveRoute />
+            </DriverProtectedRoute>
+          }
+        />
+        <Route path="*" element={<Navigate to="/driver" replace />} />
+      </Routes>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -82,6 +115,14 @@ export default function App() {
             element={
               <ProtectedRoute minRole="admin">
                 <AdminVehicles />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/drivers"
+            element={
+              <ProtectedRoute minRole="admin">
+                <AdminDrivers />
               </ProtectedRoute>
             }
           />

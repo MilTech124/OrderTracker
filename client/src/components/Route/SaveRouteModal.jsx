@@ -10,7 +10,7 @@ export default function SaveRouteModal({ open, stops, onClose, onSaved }) {
   const [plannedDate, setPlannedDate] = useState('');
 
   const [vehicles, setVehicles] = useState([]);
-  const [users, setUsers] = useState([]);
+  const [drivers, setDrivers] = useState([]);
 
   const [showNewVehicle, setShowNewVehicle] = useState(false);
   const [newVehicle, setNewVehicle] = useState({ name: '', plate: '' });
@@ -23,7 +23,7 @@ export default function SaveRouteModal({ open, stops, onClose, onSaved }) {
     if (!open) return;
     setError('');
     api.get('/vehicles').then((r) => setVehicles(r.data)).catch(() => {});
-    api.get('/users').then((r) => setUsers(r.data)).catch(() => {});
+    api.get('/drivers').then((r) => setDrivers(r.data)).catch(() => {});
   }, [open]);
 
   const totalAmount = useMemo(
@@ -175,7 +175,7 @@ export default function SaveRouteModal({ open, stops, onClose, onSaved }) {
               <UserRound size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <select className="input pl-9" value={driverId} onChange={(e) => setDriverId(e.target.value)}>
                 <option value="">— bez kierowcy —</option>
-                {users.map((u) => (
+                {drivers.map((u) => (
                   <option key={u.id} value={u.id}>{u.fullName || u.email}</option>
                 ))}
               </select>

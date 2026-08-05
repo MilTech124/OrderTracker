@@ -8,6 +8,9 @@ const usersRoutes = require('./routes/users.routes');
 const companiesRoutes = require('./routes/companies.routes');
 const vehiclesRoutes = require('./routes/vehicles.routes');
 const plannedRoutesRoutes = require('./routes/plannedRoutes.routes');
+const driversRoutes = require('./routes/drivers.routes');
+const driverAuthRoutes = require('./routes/driverAuth.routes').router;
+const driverTrackingRoutes = require('./routes/driverTracking.routes');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -53,6 +56,9 @@ app.use('/api/users', usersRoutes);
 app.use('/api/companies', companiesRoutes);
 app.use('/api/vehicles', vehiclesRoutes);
 app.use('/api/routes', plannedRoutesRoutes);
+app.use('/api/drivers', driversRoutes);
+app.use('/api/driver-auth', driverAuthRoutes);
+app.use('/api/driver', driverTrackingRoutes);
 
 app.use(errorHandler);
 

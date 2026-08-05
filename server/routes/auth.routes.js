@@ -2,16 +2,25 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Company = require('../models/Company');
 
 const router = express.Router();
 
-function signToken(user) {
+// Asynchroniczna sygnatura JWT — dociąga plan firmy (basic/premium) po companyId.
+// Dla userów bez firmy (np. superadmin) companyPlan = null.
+async function signToken(user) {
+  let companyPlan = null;
+  if (user.companyId) {
+    const company = await Company.findById(user.companyId).lean();
+    companyPlan = company?.plan || 'basic';
+  }
   return jwt.sign(
     {
       id: user._id.toString(),
       role: user.role,
       email: user.email,
       companyId: user.companyId ? user.companyId.toString() : null,
+      companyPlan,
     },
     process.env.JWT_SECRET,
     { expiresIn: '7d' }
@@ -36,7 +45,7 @@ router.post('/register', async (req, res, next) => {
       passwordHash,
       fullName: fullName || '',
     });
-    const token = signToken(user);
+    const token = await signToken(user);
     res.status(201).json({ token, user: user.toPublicJSON() });
   } catch (err) {
     next(err);
@@ -54,7 +63,7 @@ router.post('/login', async (req, res, next) => {
     const ok = await bcrypt.compare(password, user.passwordHash);
     if (!ok) return res.status(401).json({ error: 'Nieprawidłowe dane logowania' });
 
-    const token = signToken(user);
+    const token = await signToken(user);
     res.json({ token, user: user.toPublicJSON() });
   } catch (err) {
     next(err);

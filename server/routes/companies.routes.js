@@ -35,6 +35,7 @@ router.get('/', async (req, res, next) => {
     res.json(companies.map((c) => ({
       id: c._id,
       name: c.name,
+      plan: c.plan || 'basic',
       createdAt: c.createdAt,
       userCount: uMap[c._id.toString()] || 0,
       orderCount: oMap[c._id.toString()] || 0,
@@ -47,12 +48,32 @@ router.get('/', async (req, res, next) => {
 // POST /api/companies
 router.post('/', async (req, res, next) => {
   try {
-    const { name } = req.body;
+    const { name, plan } = req.body;
     if (!name?.trim()) return res.status(400).json({ error: 'Nazwa firmy jest wymagana' });
-    const company = await Company.create({ name: name.trim() });
-    res.status(201).json({ id: company._id, name: company.name, createdAt: company.createdAt, userCount: 0, orderCount: 0 });
+    const safePlan = plan === 'premium' ? 'premium' : 'basic';
+    const company = await Company.create({ name: name.trim(), plan: safePlan });
+    res.status(201).json({ id: company._id, name: company.name, plan: company.plan, createdAt: company.createdAt, userCount: 0, orderCount: 0 });
   } catch (err) {
     if (err.code === 11000) return res.status(409).json({ error: 'Firma o tej nazwie już istnieje' });
+    next(err);
+  }
+});
+
+// PATCH /api/companies/:id/plan — zmiana planu firmy (basic <-> premium)
+router.patch('/:id/plan', async (req, res, next) => {
+  try {
+    const { plan } = req.body;
+    if (!['basic', 'premium'].includes(plan)) {
+      return res.status(400).json({ error: 'Plan musi być "basic" lub "premium"' });
+    }
+    const company = await Company.findByIdAndUpdate(
+      req.params.id,
+      { plan },
+      { new: true }
+    );
+    if (!company) return res.status(404).json({ error: 'Nie znaleziono firmy' });
+    res.json({ id: company._id, name: company.name, plan: company.plan });
+  } catch (err) {
     next(err);
   }
 });

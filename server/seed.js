@@ -1,9 +1,25 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
 const User = require('./models/User');
+const Driver = require('./models/Driver');
+const Vehicle = require('./models/Vehicle');
 const Company = require('./models/Company');
 const { getOrderModel } = require('./lib/getOrderModel');
+const { getRouteModel } = require('./lib/getRouteModel');
 const connectDB = require('./db');
+
+// Seedowani kierowcy (idempotentnie — po email).
+const DUMMY_DRIVERS = [
+  { fullName: 'Adam Miauczynski', email: 'kierowca@test.pl', password: 'kierowca123', phone: '+48 600 100 200', licenseNumber: '1234/2020/5678' },
+  { fullName: 'Ewa Nowak', email: 'ewa.kierowca@test.pl', password: 'kierowca123', phone: '+48 600 300 400', licenseNumber: '4321/2021/8765' },
+];
+
+// Seedowane pojazdy (idempotentnie — po numerze rejestracyjnym).
+const DUMMY_VEHICLES = [
+  { name: 'Renault Master', plate: 'WA 12345', capacity: '1200 kg / 12 m³', notes: 'Przegląd ważny do 10.2026' },
+  { name: 'Mercedes Sprinter', plate: 'WA 67890', capacity: '1500 kg / 15 m³', notes: 'Klimatyzacja' },
+];
 
 const DUMMY_ADDRESSES = [
   // POLSKA
@@ -86,44 +102,200 @@ async function seed() {
     // Utwórz kolekcję zamówień dla firmy
     const OrderModel = await getOrderModel(company._id);
 
-    // Dodaj dummy adresy
+    // 1) USUŃ wszystkie dotychczasowe zamówienia testowego użytkownika
+    const deleted = await OrderModel.deleteMany({ userId: user._id });
+    console.log(`✓ Usunięto ${deleted.deletedCount} dotychczasowych zamówień użytkownika ${user.email}`);
+
+    // 2) DODAJ nowe dummy zamówienia z datą dostawy w następnym miesiącu.
+    //    Daty rozłożone równomiernie w oknie: pierwszy dzień następnego miesiąca
+    //    -> ostatni dzień następnego miesiąca.
+    const now = new Date();
+    const nextMonth = now.getMonth() + 1;
+    const nextMonthYear = now.getFullYear() + Math.floor(nextMonth / 12);
+    const nextMonthIdx = nextMonth % 12;
+
+    const windowStart = new Date(nextMonthYear, nextMonthIdx, 1);
+    const windowEnd = new Date(nextMonthYear, nextMonthIdx + 1, 0, 23, 59, 59, 999);
+    const windowMs = windowEnd - windowStart;
+
+    const statuses = ['nowe', 'w_trakcie', 'w_trasie', 'dostarczone', 'anulowane'];
+
     let created = 0;
-    for (const addr of DUMMY_ADDRESSES) {
-      const existingOrder = await OrderModel.findOne({
+    for (let i = 0; i < DUMMY_ADDRESSES.length; i++) {
+      const addr = DUMMY_ADDRESSES[i];
+      // równomierne rozłożenie + mały jitter, żeby daty się nie pokrywały
+      const fraction = (i + 0.5) / DUMMY_ADDRESSES.length;
+      const jitter = (Math.random() - 0.5) * (windowMs / DUMMY_ADDRESSES.length) * 0.5;
+      const deliveryDate = new Date(windowStart.getTime() + fraction * windowMs + jitter);
+
+      await OrderModel.create({
         userId: user._id,
+        companyId: company._id,
+        title: `Dostawa dla ${addr.firstName} ${addr.lastName}`,
+        firstName: addr.firstName,
+        lastName: addr.lastName,
+        phone: addr.phone,
         address: addr.address,
         city: addr.city,
+        postalCode: addr.postalCode,
+        country: addr.country || 'pl',
+        details: 'Dummy zamówienie do testów',
+        amount: Math.floor(Math.random() * 1000) + 100,
+        status: statuses[Math.floor(Math.random() * statuses.length)],
+        deliveryDate,
+        location: {
+          type: 'Point',
+          coordinates: [addr.lng, addr.lat],
+        },
       });
-
-      if (!existingOrder) {
-        await OrderModel.create({
-          userId: user._id,
-          companyId: company._id,
-          title: `Dostawa dla ${addr.firstName} ${addr.lastName}`,
-          firstName: addr.firstName,
-          lastName: addr.lastName,
-          phone: addr.phone,
-          address: addr.address,
-          city: addr.city,
-          postalCode: addr.postalCode,
-          country: addr.country || 'pl',
-          details: 'Dummy zamówienie do testów',
-          amount: Math.floor(Math.random() * 1000) + 100,
-          status: ['nowe', 'w_trakcie', 'w_trasie', 'dostarczone', 'anulowane'][Math.floor(Math.random() * 5)],
-          deliveryDate: new Date(Date.now() + Math.random() * 7 * 24 * 60 * 60 * 1000),
-          location: {
-            type: 'Point',
-            coordinates: [addr.lng, addr.lat],
-          },
-        });
-        created++;
-      }
+      created++;
     }
 
-    console.log(`✓ Dodano ${created} dummy adresów`);
+    console.log(`✓ Dodano ${created} nowych dummy zamówień`);
+    console.log(`📅 Okno dat dostawy: ${windowStart.toISOString().slice(0, 10)} → ${windowEnd.toISOString().slice(0, 10)}`);
     console.log(`\n📍 Adresy są dostępne dla użytkownika: test@test.pl`);
     console.log(`🏢 Firma: ${company.name}`);
-    console.log(`📊 Razem adresów w bazie: ${await OrderModel.countDocuments({ userId: user._id })}`);
+    console.log(`📊 Razem zamówień w bazie: ${await OrderModel.countDocuments({ userId: user._id })}`);
+
+    // 3) SEED KIEROWCÓW — idempotentnie (po email). Przypisani do firmy testowej.
+    let driversCreated = 0;
+    let driversExisting = 0;
+    for (const d of DUMMY_DRIVERS) {
+      const existing = await Driver.findOne({ email: d.email.toLowerCase() });
+      if (existing) {
+        // Aktualizuj companyId, jeśli kierowca bez firmy
+        if (!existing.companyId) {
+          existing.companyId = company._id;
+          await existing.save();
+        }
+        driversExisting++;
+        continue;
+      }
+      const passwordHash = await bcrypt.hash(d.password, 10);
+      await Driver.create({
+        companyId: company._id,
+        email: d.email.toLowerCase(),
+        passwordHash,
+        fullName: d.fullName,
+        phone: d.phone,
+        licenseNumber: d.licenseNumber,
+        active: true,
+      });
+      driversCreated++;
+    }
+    console.log(`\n🚚 Kierowcy: +${driversCreated} nowych, ${driversExisting} istniejących`);
+    console.log(`   login: kierowca@test.pl / kierowca123`);
+    console.log(`   panel kierowcy: /driver/login`);
+
+    // 4) SEED POJAZDÓW — idempotentnie (po numerze rejestracyjnym).
+    const seededVehicles = [];
+    for (const v of DUMMY_VEHICLES) {
+      let vehicle = await Vehicle.findOne({ plate: v.plate, companyId: company._id });
+      if (!vehicle) {
+        vehicle = await Vehicle.create({ ...v, companyId: company._id });
+      }
+      seededVehicles.push(vehicle);
+    }
+    console.log(`🚐 Pojazdy: ${seededVehicles.length} (idempotentnie po ${DUMMY_VEHICLES[0].plate})`);
+
+    // 5) SEED DUMMY TRASY — aktywne trasy w realizacji, przypisane do kierowców.
+    //    Bierze pierwsze zamówienia z geolokalizacją i buduje z nich przystanki (snapshot).
+    const RouteModel = await getRouteModel(company._id);
+    const firstDriver = await Driver.findOne({ email: DUMMY_DRIVERS[0].email.toLowerCase() });
+    const secondDriver = await Driver.findOne({ email: DUMMY_DRIVERS[1].email.toLowerCase() });
+
+    // Wszystkie zamówienia firmy z lokalizacją, posortowane — użyjemy ich do przystanków.
+    const allOrders = await OrderModel.find({
+      userId: user._id,
+      'location.coordinates.0': { $exists: true },
+    })
+      .sort({ createdAt: 1 })
+      .lean();
+
+    // Helper: buduje snapshot przystanku z zamówienia (analogicznie do plannedRoutes.routes).
+    function stopFromOrder(order) {
+      const [lng, lat] = order.location?.coordinates || [];
+      return {
+        orderId: order._id,
+        title: order.title,
+        firstName: order.firstName,
+        lastName: order.lastName,
+        phone: order.phone,
+        address: order.address,
+        postalCode: order.postalCode,
+        city: order.city,
+        country: order.country || 'pl',
+        lat: lat ?? null,
+        lng: lng ?? null,
+        amount: order.amount ?? null,
+        deliveryDate: order.deliveryDate || null,
+        completedAt: null,
+      };
+    }
+
+    // Trasa 1: pierwsze 5 zamówień → kierowca 1, pojazd 1, status w_realizacji.
+    //   Idempotentna po tytule (jeśli istnieje, podmienia przystanki/vehicle/driver).
+    if (firstDriver && seededVehicles[0] && allOrders.length >= 5) {
+      const title1 = 'Trasa demo Warszawa — Kraków (kierowca 1)';
+      const stops1 = allOrders.slice(0, 5).map(stopFromOrder);
+      await RouteModel.findOneAndUpdate(
+        { title: title1, companyId: company._id },
+        {
+          $set: {
+            companyId: company._id,
+            title: title1,
+            vehicleId: seededVehicles[0]._id,
+            driverId: firstDriver._id,
+            status: 'w_realizacji',
+            plannedDate: new Date(),
+            stops: stops1,
+            createdBy: user._id,
+            // Reset tracking przy re-seedzie
+            currentLocation: null,
+            track: [],
+            distanceTraveledMeters: 0,
+            routeDistanceMeters: null,
+            routeDurationSec: null,
+            lastPositionAt: null,
+          },
+        },
+        { upsert: true, new: true }
+      );
+      // Oznacz zamówienia z trasy jako w_trasie
+      await OrderModel.updateMany(
+        { _id: { $in: stops1.map((s) => s.orderId) } },
+        { status: 'w_trasie' }
+      );
+      console.log(`🛣️  Trasa 1: „${title1}” — ${stops1.length} przystanków, status w_realizacji`);
+    }
+
+    // Trasa 2: kolejne 4 zamówienia → kierowca 2, pojazd 2, status zaplanowana.
+    if (secondDriver && seededVehicles[1] && allOrders.length >= 9) {
+      const title2 = 'Trasa demo Wrocław — Poznań (kierowca 2)';
+      const stops2 = allOrders.slice(5, 9).map(stopFromOrder);
+      await RouteModel.findOneAndUpdate(
+        { title: title2, companyId: company._id },
+        {
+          $set: {
+            companyId: company._id,
+            title: title2,
+            vehicleId: seededVehicles[1]._id,
+            driverId: secondDriver._id,
+            status: 'zaplanowana',
+            plannedDate: new Date(Date.now() + 86400000), // jutro
+            stops: stops2,
+            createdBy: user._id,
+          },
+        },
+        { upsert: true, new: true }
+      );
+      console.log(`🛣️  Trasa 2: „${title2}” — ${stops2.length} przystanków, status zaplanowana`);
+    }
+
+    console.log(`\n💡 Test śledzenia:`);
+    console.log(`   1. Zaloguj jako kierowca: kierowca@test.pl / kierowca123 (panel /driver/login)`);
+    console.log(`   2. Otwórz trasę „w realizacji" → GPS zacznie śledzić`);
+    console.log(`   3. Admin zobaczy pozycję w szczegółach trasy (Zaplanowane trasy → szczegóły)`);
 
     process.exit(0);
   } catch (err) {
