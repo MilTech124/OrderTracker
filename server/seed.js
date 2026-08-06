@@ -72,6 +72,8 @@ const DUMMY_ADDRESSES = [
   { firstName: 'Hans', lastName: 'Weber', address: 'Königstrasse 15', city: 'Dresden', postalCode: '01097', phone: '+49 351 8000', country: 'de', lat: 51.0504, lng: 13.7373 },
 ];
 
+const DUMMY_ORDER_DETAILS = 'Dummy zamówienie do testów';
+
 async function seed() {
   try {
     await connectDB();
@@ -85,28 +87,28 @@ async function seed() {
     }
     console.log(`✓ Znaleziony użytkownik: ${user.email} (${user.fullName})`);
 
-    // Użyj companId użytkownika lub utwórz nową firmę
+    // Użyj companyId użytkownika lub utwórz nową firmę.
     let company = user.companyId ? await Company.findById(user.companyId) : null;
     if (!company) {
       company = await Company.findOne({ name: 'Test Company' });
       if (!company) {
-        company = await Company.create({
-          name: 'Test Company',
-          slug: 'test-company',
-          email: 'test@company.com',
-        });
+        company = await Company.create({ name: 'Test Company' });
         console.log('✓ Utworzona test firma');
       }
     }
 
+    if (!user.companyId || user.companyId.toString() !== company._id.toString()) {
+      user.companyId = company._id;
+      await user.save();
+    }
+    console.log(`✓ Konto ${user.email}: firma ${company.name}, rola ${user.role}`);
+
     // Utwórz kolekcję zamówień dla firmy
     const OrderModel = await getOrderModel(company._id);
 
-    // 1) USUŃ wszystkie dotychczasowe zamówienia testowego użytkownika
-    const deleted = await OrderModel.deleteMany({ userId: user._id });
-    console.log(`✓ Usunięto ${deleted.deletedCount} dotychczasowych zamówień użytkownika ${user.email}`);
-
-    // 2) DODAJ nowe dummy zamówienia z datą dostawy w następnym miesiącu.
+    // 1) DODAJ lub zaktualizuj wyłącznie zamówienia demo.
+    //    Pozostałe zamówienia użytkownika pozostają bez zmian.
+    // 2) Daty dostawy ustaw w następnym miesiącu.
     //    Daty rozłożone równomiernie w oknie: pierwszy dzień następnego miesiąca
     //    -> ostatni dzień następnego miesiąca.
     const now = new Date();
@@ -121,6 +123,7 @@ async function seed() {
     const statuses = ['nowe', 'w_trakcie', 'w_trasie', 'dostarczone', 'anulowane'];
 
     let created = 0;
+    let updated = 0;
     for (let i = 0; i < DUMMY_ADDRESSES.length; i++) {
       const addr = DUMMY_ADDRESSES[i];
       // równomierne rozłożenie + mały jitter, żeby daty się nie pokrywały
@@ -128,30 +131,41 @@ async function seed() {
       const jitter = (Math.random() - 0.5) * (windowMs / DUMMY_ADDRESSES.length) * 0.5;
       const deliveryDate = new Date(windowStart.getTime() + fraction * windowMs + jitter);
 
-      await OrderModel.create({
-        userId: user._id,
-        companyId: company._id,
-        title: `Dostawa dla ${addr.firstName} ${addr.lastName}`,
-        firstName: addr.firstName,
-        lastName: addr.lastName,
-        phone: addr.phone,
-        address: addr.address,
-        city: addr.city,
-        postalCode: addr.postalCode,
-        country: addr.country || 'pl',
-        details: 'Dummy zamówienie do testów',
-        amount: Math.floor(Math.random() * 1000) + 100,
-        status: statuses[Math.floor(Math.random() * statuses.length)],
-        deliveryDate,
-        location: {
-          type: 'Point',
-          coordinates: [addr.lng, addr.lat],
+      const title = `Dostawa dla ${addr.firstName} ${addr.lastName}`;
+      const result = await OrderModel.updateOne(
+        { userId: user._id, title, details: DUMMY_ORDER_DETAILS },
+        {
+          $set: {
+            companyId: company._id,
+            title,
+            firstName: addr.firstName,
+            lastName: addr.lastName,
+            phone: addr.phone,
+            address: addr.address,
+            city: addr.city,
+            postalCode: addr.postalCode,
+            country: addr.country || 'pl',
+            details: DUMMY_ORDER_DETAILS,
+            amount: Math.floor(Math.random() * 1000) + 100,
+            status: statuses[Math.floor(Math.random() * statuses.length)],
+            deliveryDate,
+            location: {
+              type: 'Point',
+              coordinates: [addr.lng, addr.lat],
+            },
+          },
+          $setOnInsert: {
+            userId: user._id,
+          },
         },
-      });
-      created++;
+        { upsert: true }
+      );
+
+      if (result.upsertedCount > 0) created++;
+      else updated++;
     }
 
-    console.log(`✓ Dodano ${created} nowych dummy zamówień`);
+    console.log(`✓ Zamówienia demo: +${created} nowych, ${updated} zaktualizowanych`);
     console.log(`📅 Okno dat dostawy: ${windowStart.toISOString().slice(0, 10)} → ${windowEnd.toISOString().slice(0, 10)}`);
     console.log(`\n📍 Adresy są dostępne dla użytkownika: test@test.pl`);
     console.log(`🏢 Firma: ${company.name}`);
@@ -163,10 +177,8 @@ async function seed() {
     for (const d of DUMMY_DRIVERS) {
       const existing = await Driver.findOne({ email: d.email.toLowerCase() });
       if (existing) {
-        // Aktualizuj companyId, jeśli kierowca bez firmy
-        if (!existing.companyId) {
-          existing.companyId = company._id;
-          await existing.save();
+        if (existing.companyId?.toString() !== company._id.toString()) {
+          throw new Error(`Kierowca ${d.email} istnieje w innej firmie`);
         }
         driversExisting++;
         continue;
@@ -211,6 +223,16 @@ async function seed() {
     })
       .sort({ createdAt: 1 })
       .lean();
+
+    if (!firstDriver || !secondDriver) {
+      throw new Error('Nie udało się przygotować dwóch kierowców demo');
+    }
+    if (seededVehicles.length < 2) {
+      throw new Error('Nie udało się przygotować dwóch pojazdów demo');
+    }
+    if (allOrders.length < 9) {
+      throw new Error(`Za mało zamówień z lokalizacją do utworzenia tras: ${allOrders.length}/9`);
+    }
 
     // Helper: buduje snapshot przystanku z zamówienia (analogicznie do plannedRoutes.routes).
     function stopFromOrder(order) {
@@ -296,6 +318,7 @@ async function seed() {
     console.log(`   1. Zaloguj jako kierowca: kierowca@test.pl / kierowca123 (panel /driver/login)`);
     console.log(`   2. Otwórz trasę „w realizacji" → GPS zacznie śledzić`);
     console.log(`   3. Admin zobaczy pozycję w szczegółach trasy (Zaplanowane trasy → szczegóły)`);
+    console.log(`\nℹ️  Wyloguj i zaloguj ponownie konto ${user.email}, aby odświeżyć rolę i firmę w tokenie.`);
 
     process.exit(0);
   } catch (err) {
