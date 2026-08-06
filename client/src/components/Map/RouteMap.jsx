@@ -9,8 +9,8 @@ import { useSettings } from '../../context/SettingsContext.jsx';
 
 const POLAND_CENTER = [52.0693, 19.4803];
 
-function makeNumberIcon(index, total) {
-  const isFirst = index === 0;
+function makeNumberIcon(index, total, hasStartPoint = false) {
+  const isFirst = index === 0 && !hasStartPoint;
   const isLast = index === total - 1;
   const bg = isFirst ? '#16a34a' : isLast ? '#dc2626' : '#2563eb';
   return L.divIcon({
@@ -29,6 +29,16 @@ function makeNumberIcon(index, total) {
     iconSize: [28, 28],
     iconAnchor: [14, 28],
     popupAnchor: [0, -30],
+  });
+}
+
+function makeHeadquartersIcon() {
+  return L.divIcon({
+    className: '',
+    html: `<div style="background:#0f172a;color:white;width:32px;height:32px;border-radius:9px;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:17px">⌂</div>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+    popupAnchor: [0, -20],
   });
 }
 
@@ -54,7 +64,7 @@ function MapController({ points }) {
   return null;
 }
 
-export default function RouteMap({ stops = [], backgroundOrders = [], onAddStop, onRemoveStop }) {
+export default function RouteMap({ stops = [], startPoint = null, routeCoordinates = [], backgroundOrders = [], onAddStop, onRemoveStop }) {
   const { settings } = useSettings();
   const [colorMode, setColorMode] = useState(settings.colorMode);
 
@@ -67,6 +77,15 @@ export default function RouteMap({ stops = [], backgroundOrders = [], onAddStop,
 
   const validStops = useMemo(() => stops.filter((s) => s.lat != null && s.lng != null), [stops]);
   const stopPoints = useMemo(() => validStops.map((s) => [s.lat, s.lng]), [validStops]);
+  const startPosition = startPoint?.lat != null && startPoint?.lng != null
+    ? [startPoint.lat, startPoint.lng]
+    : null;
+  const roadPath = routeCoordinates
+    .filter((point) => Array.isArray(point) && point.length >= 2)
+    .map(([lng, lat]) => [lat, lng]);
+  const plannedPath = roadPath.length > 1
+    ? roadPath
+    : (startPosition ? [startPosition, ...stopPoints] : stopPoints);
 
   const bgOrders = useMemo(
     () => backgroundOrders.filter(
@@ -76,8 +95,8 @@ export default function RouteMap({ stops = [], backgroundOrders = [], onAddStop,
   );
 
   const allPoints = useMemo(
-    () => [...stopPoints, ...bgOrders.map((o) => [o.lat, o.lng])],
-    [stopPoints, bgOrders]
+    () => [...(startPosition ? [startPosition] : []), ...stopPoints, ...bgOrders.map((o) => [o.lat, o.lng])],
+    [startPosition?.[0], startPosition?.[1], stopPoints, bgOrders]
   );
 
   return (
@@ -160,11 +179,23 @@ export default function RouteMap({ stops = [], backgroundOrders = [], onAddStop,
       ))}
 
       {/* linia trasy */}
-      {stopPoints.length > 1 && (
+      {plannedPath.length > 1 && (
         <Polyline
-          positions={stopPoints}
+          positions={plannedPath}
           pathOptions={{ color: '#2563eb', weight: 3, dashArray: '8 6', opacity: 0.85 }}
         />
+      )}
+
+      {startPosition && (
+        <Marker position={startPosition} icon={makeHeadquartersIcon()}>
+          <Popup>
+            <strong>{startPoint.name || 'Siedziba firmy'}</strong><br />
+            <span style={{ color: '#64748b' }}>
+              {[startPoint.address, startPoint.postalCode, startPoint.city].filter(Boolean).join(', ')}
+            </span><br />
+            <span style={{ color: '#16a34a', fontWeight: 600 }}>Początek planowanej trasy</span>
+          </Popup>
+        </Marker>
       )}
 
       {/* numerowane piny trasy */}
@@ -172,7 +203,7 @@ export default function RouteMap({ stops = [], backgroundOrders = [], onAddStop,
         <Marker
           key={stop.id}
           position={[stop.lat, stop.lng]}
-          icon={makeNumberIcon(idx, validStops.length)}
+          icon={makeNumberIcon(idx, validStops.length, !!startPosition)}
         >
           <Popup>
             <div style={{ fontSize: '13px', lineHeight: '1.5' }}>

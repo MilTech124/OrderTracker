@@ -5,6 +5,7 @@
 // OSRM_BASE_URL pozwala podmienić publiczny serwer na własny kontener Docker.
 
 const OSRM_BASE_URL = process.env.OSRM_BASE_URL || 'https://router.project-osrm.org';
+const OSRM_TIMEOUT_MS = Number(process.env.OSRM_TIMEOUT_MS) || 12_000;
 
 // Odległość haversine (metry) między dwoma punktami {lat,lng}.
 function haversineMeters(a, b) {
@@ -22,14 +23,18 @@ function haversineMeters(a, b) {
 
 // Wywołuje OSRM i zwraca { distanceMeters, durationSec } dla sekwencji przystanków.
 // Rzuca błąd, gdy OSRM niedostępny — wywołujący powinien obsłużyć (fallback = null).
-async function computeRouteDistance(stops) {
+async function computeRouteDistance(stops, { includeGeometry = false } = {}) {
   const coords = (stops || [])
     .filter((s) => s && s.lat != null && s.lng != null)
     .map((s) => `${s.lng},${s.lat}`);
   if (coords.length < 2) return { distanceMeters: 0, durationSec: 0 };
 
-  const url = `${OSRM_BASE_URL}/route/v1/driving/${coords.join(';')}?overview=false`;
-  const resp = await fetch(url, { headers: { Accept: 'application/json' } });
+  const geometryParams = includeGeometry ? 'overview=full&geometries=geojson' : 'overview=false';
+  const url = `${OSRM_BASE_URL}/route/v1/driving/${coords.join(';')}?${geometryParams}`;
+  const resp = await fetch(url, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(OSRM_TIMEOUT_MS),
+  });
   if (!resp.ok) {
     throw new Error(`OSRM HTTP ${resp.status}`);
   }
@@ -41,6 +46,7 @@ async function computeRouteDistance(stops) {
   return {
     distanceMeters: Math.round(route.distance || 0),
     durationSec: Math.round(route.duration || 0),
+    coordinates: includeGeometry ? (route.geometry?.coordinates || []) : undefined,
   };
 }
 

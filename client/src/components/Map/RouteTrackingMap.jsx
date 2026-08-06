@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { api } from '../../lib/api.js';
 import { formatAddress } from '../../lib/googleMapsLink.js';
@@ -46,9 +46,29 @@ function makeDriverIcon() {
   });
 }
 
+function TrackingMapController({ driverPos, points }) {
+  const map = useMap();
+  const [initialized, setInitialized] = useState(false);
+
+  useEffect(() => {
+    setTimeout(() => map.invalidateSize(), 0);
+    if (!initialized && points.length > 1) {
+      map.fitBounds(L.latLngBounds(points), { padding: [35, 35] });
+      setInitialized(true);
+    } else if (!initialized && points.length === 1) {
+      map.setView(points[0], 13);
+      setInitialized(true);
+    } else if (driverPos && !map.getBounds().pad(-0.2).contains(driverPos)) {
+      map.panTo(driverPos);
+    }
+  }, [driverPos?.[0], driverPos?.[1], JSON.stringify(points), initialized, map]);
+
+  return null;
+}
+
 // Mapa podglądu śledzenia dla admina: przystanki + ślad + bieżąca pozycja kierowcy.
 // trackData opcjonalne — jeśli podane, użyje ich zamiast fetchowania.
-export default function RouteTrackingMap({ route, trackData = null, refreshToken = 0 }) {
+export default function RouteTrackingMap({ route, trackData = null, refreshToken = 0, autoRefreshMs = 0 }) {
   const [data, setData] = useState(trackData);
   const [loading, setLoading] = useState(!trackData);
 
@@ -61,8 +81,7 @@ export default function RouteTrackingMap({ route, trackData = null, refreshToken
     if (!route?.id) return;
     let cancelled = false;
     setLoading(true);
-    api
-      .get(`/routes/${route.id}/track`)
+    const load = () => api.get(`/routes/${route.id}/track`)
       .then((r) => {
         if (!cancelled) setData(r.data);
       })
@@ -70,20 +89,38 @@ export default function RouteTrackingMap({ route, trackData = null, refreshToken
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    load();
+    const intervalId = autoRefreshMs ? setInterval(load, autoRefreshMs) : null;
     return () => {
       cancelled = true;
+      if (intervalId) clearInterval(intervalId);
     };
-  }, [route?.id, trackData, refreshToken]);
+  }, [route?.id, trackData, refreshToken, autoRefreshMs]);
 
   const stops = route?.stops || [];
-  const stopPoints = stops.filter((s) => s.lat != null && s.lng != null).map((s) => [s.lat, s.lng]);
+  const validStops = stops.filter((s) => s.lat != null && s.lng != null);
+  const stopPoints = validStops.map((s) => [s.lat, s.lng]);
   const track = data?.track || [];
   const trackPath = track.map((p) => [p.lat, p.lng]);
   const driverPos = data?.currentLocation?.lat != null
     ? [data.currentLocation.lat, data.currentLocation.lng]
     : null;
+  const remainingStopPoints = validStops
+    .filter((s) => !s.completedAt)
+    .map((s) => [s.lat, s.lng]);
+  const activeRoutePath = driverPos
+    ? [driverPos, ...remainingStopPoints]
+    : [
+        ...(route?.startPoint?.lat != null ? [[route.startPoint.lat, route.startPoint.lng]] : []),
+        ...remainingStopPoints,
+      ];
+  const remainingRoadPath = (data?.remainingRouteCoordinates || [])
+    .filter((point) => Array.isArray(point) && point.length >= 2)
+    .map(([lng, lat]) => [lat, lng]);
+  const displayedRoutePath = remainingRoadPath.length > 1 ? remainingRoadPath : activeRoutePath;
 
   const center = driverPos || stopPoints[0] || POLAND_CENTER;
+  const mapPoints = [...(driverPos ? [driverPos] : []), ...stopPoints];
 
   return (
     <MapContainer
@@ -103,8 +140,8 @@ export default function RouteTrackingMap({ route, trackData = null, refreshToken
       )}
 
       {/* Planowana linia trasy — przerywana niebieska */}
-      {stopPoints.length > 1 && (
-        <Polyline positions={stopPoints} pathOptions={{ color: '#2563eb', dashArray: '6 6', opacity: 0.5 }} />
+      {displayedRoutePath.length > 1 && (
+        <Polyline positions={displayedRoutePath} pathOptions={{ color: '#2563eb', dashArray: '6 6', weight: 4, opacity: 0.7 }} />
       )}
 
       {/* Przystanki */}
@@ -112,17 +149,17 @@ export default function RouteTrackingMap({ route, trackData = null, refreshToken
         <Marker
           key={i}
           position={p}
-          icon={makeStopIcon(i, stopPoints.length, !!stops[i]?.completedAt)}
+          icon={makeStopIcon(i, stopPoints.length, !!validStops[i]?.completedAt)}
         >
           <Popup>
-            <strong>#{i + 1} — {stops[i]?.title || stops[i]?.city}</strong>
+            <strong>#{i + 1} — {validStops[i]?.title || validStops[i]?.city}</strong>
             <br />
-            {formatAddress(stops[i])}
-            {stops[i]?.completedAt && (
+            {formatAddress(validStops[i])}
+            {validStops[i]?.completedAt && (
               <>
                 <br />
                 <span style={{ color: '#16a34a' }}>
-                  ✓ {new Date(stops[i].completedAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}
+                  ✓ {new Date(validStops[i].completedAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </>
             )}
@@ -158,6 +195,7 @@ export default function RouteTrackingMap({ route, trackData = null, refreshToken
           </Popup>
         </Marker>
       )}
+      <TrackingMapController driverPos={driverPos} points={mapPoints} />
     </MapContainer>
   );
 }

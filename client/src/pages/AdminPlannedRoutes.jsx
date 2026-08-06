@@ -13,7 +13,7 @@ import { buildShareText } from '../lib/routeShare.js';
 import { ROUTE_STATUS_LABEL, ROUTE_STATUS_LIST } from '../lib/routeStatus.js';
 
 function routeShareText(route) {
-  const stages = buildRouteStages(route.stops);
+  const stages = buildRouteStages(route.stops, { origin: route.startPoint });
   return buildShareText(stages, route.stops, {
     title: route.title,
     driverName: route.driver?.fullName || route.driver?.email,
@@ -79,7 +79,7 @@ export default function AdminPlannedRoutes() {
   }
 
   function handleNavigate(route) {
-    const stages = buildRouteStages(route.stops);
+    const stages = buildRouteStages(route.stops, { origin: route.startPoint });
     if (stages[0]) window.open(stages[0].url, '_blank', 'noopener');
   }
 

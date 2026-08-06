@@ -3,7 +3,7 @@ import { X, Save, Truck, Plus, Loader2, MapPin, Banknote, UserRound } from 'luci
 import { api } from '../../lib/api.js';
 import { formatAddress } from '../../lib/googleMapsLink.js';
 
-export default function SaveRouteModal({ open, stops, onClose, onSaved }) {
+export default function SaveRouteModal({ open, stops, startPoint = null, onClose, onSaved }) {
   const [title, setTitle] = useState('');
   const [vehicleId, setVehicleId] = useState('');
   const [driverId, setDriverId] = useState('');
@@ -110,7 +110,12 @@ export default function SaveRouteModal({ open, stops, onClose, onSaved }) {
             </div>
             {stops.length > 0 && (
               <div className="text-xs text-slate-500 space-y-0.5">
-                <p className="truncate">Start: {formatAddress(stops[0]) || stops[0].title}</p>
+                <p className="truncate">
+                  Start: {startPoint ? (startPoint.name || formatAddress(startPoint)) : (formatAddress(stops[0]) || stops[0].title)}
+                </p>
+                {startPoint && (
+                  <p className="truncate">Pierwsza dostawa: {formatAddress(stops[0]) || stops[0].title}</p>
+                )}
                 {stops.length > 1 && (
                   <p className="truncate">Koniec: {formatAddress(stops[stops.length - 1]) || stops[stops.length - 1].title}</p>
                 )}

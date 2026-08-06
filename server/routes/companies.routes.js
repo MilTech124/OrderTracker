@@ -7,7 +7,79 @@ const { getRouteModel, clearRouteModelCache } = require('../lib/getRouteModel');
 const { authRequired, requireMinRole } = require('../middleware/auth');
 
 const router = express.Router();
-router.use(authRequired, requireMinRole('superadmin'));
+router.use(authRequired);
+
+function serializeHeadquarters(headquarters) {
+  if (!headquarters) return null;
+  return {
+    name: headquarters.name || 'Siedziba firmy',
+    address: headquarters.address || '',
+    postalCode: headquarters.postalCode || '',
+    city: headquarters.city || '',
+    country: headquarters.country || 'pl',
+    lat: headquarters.lat ?? null,
+    lng: headquarters.lng ?? null,
+  };
+}
+
+// Profil firmy zalogowanego użytkownika. Endpoint jest dostępny także dla
+// zwykłego pracownika, bo punkt startowy jest potrzebny do wyświetlania tras.
+router.get('/current', async (req, res, next) => {
+  try {
+    if (!req.user.companyId) {
+      return res.status(404).json({ error: 'Użytkownik nie jest przypisany do firmy' });
+    }
+    const company = await Company.findById(req.user.companyId).lean();
+    if (!company) return res.status(404).json({ error: 'Nie znaleziono firmy' });
+    res.json({
+      id: company._id,
+      name: company.name,
+      plan: company.plan || 'basic',
+      headquarters: serializeHeadquarters(company.headquarters),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Admin ustawia wspólny dla firmy początek wszystkich nowych tras.
+router.put('/current/headquarters', requireMinRole('admin'), async (req, res, next) => {
+  try {
+    if (!req.user.companyId) {
+      return res.status(400).json({ error: 'Administrator nie jest przypisany do firmy' });
+    }
+    const { name, address, postalCode, city, country, lat, lng } = req.body || {};
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+        !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      return res.status(400).json({ error: 'Wskaż prawidłową lokalizację siedziby na mapie' });
+    }
+    if (!address?.trim() && !city?.trim()) {
+      return res.status(400).json({ error: 'Podaj adres lub miasto siedziby' });
+    }
+    const headquarters = {
+      name: name?.trim() || 'Siedziba firmy',
+      address: address?.trim() || '',
+      postalCode: postalCode?.trim() || '',
+      city: city?.trim() || '',
+      country: country?.trim().toLowerCase() || 'pl',
+      lat: latitude,
+      lng: longitude,
+    };
+    const company = await Company.findByIdAndUpdate(
+      req.user.companyId,
+      { headquarters },
+      { new: true, runValidators: true }
+    );
+    if (!company) return res.status(404).json({ error: 'Nie znaleziono firmy' });
+    res.json({ headquarters: serializeHeadquarters(company.headquarters) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.use(requireMinRole('superadmin'));
 
 // GET /api/companies – lista firm z liczbą userów i zamówień
 router.get('/', async (req, res, next) => {
@@ -36,6 +108,7 @@ router.get('/', async (req, res, next) => {
       id: c._id,
       name: c.name,
       plan: c.plan || 'basic',
+      headquarters: serializeHeadquarters(c.headquarters),
       createdAt: c.createdAt,
       userCount: uMap[c._id.toString()] || 0,
       orderCount: oMap[c._id.toString()] || 0,

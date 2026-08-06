@@ -36,6 +36,17 @@ const routeSchema = new mongoose.Schema(
       default: 'zaplanowana',
     },
     plannedDate: { type: Date, default: null },
+    // Snapshot siedziby w chwili planowania. Dzięki temu późniejsza zmiana
+    // adresu firmy nie zmienia już zapisanej i przekazanej kierowcy trasy.
+    startPoint: {
+      name: { type: String, default: '' },
+      address: { type: String, default: '' },
+      postalCode: { type: String, default: '' },
+      city: { type: String, default: '' },
+      country: { type: String, default: 'pl' },
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+    },
     // Snapshoty przystanków — trasa przeżywa edycje/usunięcia zamówień
     stops: { type: [stopSchema], default: [] },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
@@ -67,6 +78,11 @@ const routeSchema = new mongoose.Schema(
     // Dystans/czas całej trasy z OSRM (obliczane raz, przy pierwszym starcie)
     routeDistanceMeters: { type: Number, default: null },
     routeDurationSec: { type: Number, default: null },
+    plannedRouteCoordinates: { type: [[Number]], default: [] }, // OSRM: [lng, lat]
+    remainingDistanceMeters: { type: Number, default: null },
+    remainingDurationSec: { type: Number, default: null },
+    remainingRouteCoordinates: { type: [[Number]], default: [] }, // OSRM: [lng, lat]
+    lastRoutingAt: { type: Date, default: null },
     lastPositionAt: { type: Date, default: null },
   },
   { timestamps: true }

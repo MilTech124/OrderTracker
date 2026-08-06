@@ -16,9 +16,9 @@ import { driverApi } from './driverApi.js';
 //  - sendNow(): natychmiastowy raport bieżącej pozycji
 //  - trackLength: liczba punkttracków zapisanych po stronie serwera (po ostatnim POST)
 
-const MIN_INTERVAL_MS = 45_000; // min. 45 s między raportami
-const MIN_DISPLACEMENT_M = 30; // lub przesunięcie > 30 m
-const WATCH_OPTIONS = { enableHighAccuracy: false, maximumAge: 10_000, timeout: 20_000 };
+const MIN_INTERVAL_MS = 20_000;
+const MIN_DISPLACEMENT_M = 20;
+const WATCH_OPTIONS = { enableHighAccuracy: true, maximumAge: 5_000, timeout: 30_000 };
 
 function haversineMeters(a, b) {
   if (!a || !b) return Infinity;
@@ -37,10 +37,12 @@ export function useDriverTracking(routeId, { enabled = true } = {}) {
   const [lastSentAt, setLastSentAt] = useState(null);
   const [error, setError] = useState('');
   const [trackLength, setTrackLength] = useState(0);
+  const [serverData, setServerData] = useState(null);
 
   const watchIdRef = useRef(null);
   const lastSentRef = useRef(null); // { lat, lng, ts }
   const posRef = useRef(null); // ostatnia znana pozycja (do sendNow)
+  const sendingRef = useRef(false);
 
   // Czy geolocation jest dostępna
   useEffect(() => {
@@ -71,6 +73,8 @@ export function useDriverTracking(routeId, { enabled = true } = {}) {
 
     if (!force && !timeOk && !moveOk) return; // jeszcze za wcześnie / za blisko
 
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     try {
       const { data } = await driverApi.post(`/driver/routes/${routeId}/position`, {
         lat: pos.lat,
@@ -83,9 +87,12 @@ export function useDriverTracking(routeId, { enabled = true } = {}) {
       lastSentRef.current = { lat: pos.lat, lng: pos.lng, ts: now };
       setLastSentAt(new Date(now));
       setTrackLength(data.trackLength ?? 0);
+      setServerData(data);
       setError('');
     } catch (err) {
       setError(err.response?.data?.error || 'Nie udało się wysłać pozycji');
+    } finally {
+      sendingRef.current = false;
     }
   }
 
@@ -130,8 +137,29 @@ export function useDriverTracking(routeId, { enabled = true } = {}) {
   }, [enabled, routeId, permission]);
 
   function sendNow() {
-    sendPosition(posRef.current, { force: true });
+    if (posRef.current) {
+      sendPosition(posRef.current, { force: true });
+      return;
+    }
+    if (!('geolocation' in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const next = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          heading: pos.coords.heading,
+          speed: pos.coords.speed,
+          ts: pos.timestamp,
+        };
+        posRef.current = next;
+        setCurrentPos(next);
+        sendPosition(next, { force: true });
+      },
+      (err) => setError(err.message || 'Błąd geolokalizacji'),
+      WATCH_OPTIONS,
+    );
   }
 
-  return { currentPos, permission, watching, lastSentAt, error, trackLength, sendNow };
+  return { currentPos, permission, watching, lastSentAt, error, trackLength, serverData, sendNow };
 }

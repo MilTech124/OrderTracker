@@ -17,6 +17,7 @@ import { STATUS_LABEL } from '../lib/statusColors.js';
 export default function AdminRoutes() {
   const [users, setUsers]   = useState([]);
   const [orders, setOrders] = useState([]);
+  const [headquarters, setHeadquarters] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const [filterUser, setFilterUser]         = useState('');
@@ -64,7 +65,12 @@ export default function AdminRoutes() {
       setLoading(false);
     }
   }
-  useEffect(() => { api.get('/users').then(r => setUsers(r.data)); }, []);
+  useEffect(() => {
+    api.get('/users').then(r => setUsers(r.data));
+    api.get('/companies/current')
+      .then((r) => setHeadquarters(r.data.headquarters || null))
+      .catch(() => setHeadquarters(null));
+  }, []);
   useEffect(() => { loadOrders(); }, [filterUser, filterDateFrom, filterDateTo]);
 
   function handleRouteSaved(route) {
@@ -119,7 +125,10 @@ export default function AdminRoutes() {
     [stopsOrder, orderById],
   );
 
-  const stages      = useMemo(() => buildRouteStages(stops), [stops]);
+  const stages = useMemo(
+    () => buildRouteStages(stops, { origin: headquarters }),
+    [stops, headquarters],
+  );
   const isMultiStage = stages.length > 1;
 
   // Auto-open right drawer when first stop added; auto-open route sheet on mobile
@@ -338,10 +347,19 @@ export default function AdminRoutes() {
         </div>
       )}
 
+      {!headquarters && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[990] max-w-[calc(100%-24px)] flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 shadow-lg text-xs md:text-sm">
+          <AlertTriangle size={15} className="shrink-0" />
+          <span>Ustaw siedzibę firmy, aby trasy zaczynały się we właściwym miejscu.</span>
+          <Link to="/settings" className="font-bold underline whitespace-nowrap">Ustaw teraz</Link>
+        </div>
+      )}
+
       {/* ══════════ MAPA FULLSCREEN ══════════ */}
       <div className="absolute inset-0 z-0">
         <RouteMap
           stops={stops}
+          startPoint={headquarters}
           backgroundOrders={filteredOrders}
           onAddStop={o => toggleSelect(o.id)}
           onRemoveStop={removeStop}
@@ -633,6 +651,7 @@ export default function AdminRoutes() {
       <SaveRouteModal
         open={showSaveModal}
         stops={stops}
+        startPoint={headquarters}
         onClose={() => setShowSaveModal(false)}
         onSaved={handleRouteSaved}
       />

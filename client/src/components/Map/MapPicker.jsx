@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import { useEffect } from 'react';
+import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 
 const pickerIcon = L.divIcon({
@@ -18,6 +18,14 @@ function ClickHandler({ onPick }) {
   return null;
 }
 
+function MapPositionController({ value }) {
+  const map = useMap();
+  useEffect(() => {
+    if (value?.lat != null && value?.lng != null) map.setView([value.lat, value.lng], 14);
+  }, [value?.lat, value?.lng, map]);
+  return null;
+}
+
 export default function MapPicker({ value, onChange }) {
   const center = value ? [value.lat, value.lng] : [52.0693, 19.4803];
   const zoom = value ? 13 : 6;
@@ -30,6 +38,7 @@ export default function MapPicker({ value, onChange }) {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         <ClickHandler onPick={(lat, lng) => onChange({ lat, lng })} />
+        <MapPositionController value={value} />
         {value && <Marker position={[value.lat, value.lng]} icon={pickerIcon} />}
       </MapContainer>
     </div>

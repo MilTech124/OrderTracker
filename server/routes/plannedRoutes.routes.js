@@ -2,9 +2,11 @@ const express = require('express');
 const mongoose = require('mongoose');
 const Vehicle = require('../models/Vehicle');
 const Driver = require('../models/Driver');
+const Company = require('../models/Company');
 const { getRouteModel, getAllRouteModels } = require('../lib/getRouteModel');
 const { getOrderModel } = require('../lib/getOrderModel');
 const { authRequired, requireMinRole } = require('../middleware/auth');
+const { computeRouteDistance } = require('../lib/osrm');
 
 const router = express.Router();
 router.use(authRequired, requireMinRole('admin'));
@@ -37,12 +39,27 @@ function serializeStop(s) {
   };
 }
 
-function serializeRoute(r, { vehicleMap = new Map(), driverMap = new Map() } = {}) {
+function serializeStartPoint(point) {
+  if (!point) return null;
+  const data = {
+    name: point.name || 'Siedziba firmy',
+    address: point.address || '',
+    postalCode: point.postalCode || '',
+    city: point.city || '',
+    country: point.country || 'pl',
+    lat: point.lat ?? null,
+    lng: point.lng ?? null,
+  };
+  return data.lat != null && data.lng != null ? data : null;
+}
+
+function serializeRoute(r, { vehicleMap = new Map(), driverMap = new Map(), companyMap = new Map() } = {}) {
   const obj = r.toObject ? r.toObject() : r;
   const stops = (obj.stops || []).map(serializeStop);
   const vehicle = obj.vehicleId ? vehicleMap.get(obj.vehicleId.toString()) || null : null;
   const driver = obj.driverId ? driverMap.get(obj.driverId.toString()) || null : null;
   const completedStops = stops.filter((s) => s.completedAt).length;
+  const company = obj.companyId ? companyMap.get(obj.companyId.toString()) : null;
   return {
     id: obj._id,
     companyId: obj.companyId || null,
@@ -61,6 +78,7 @@ function serializeRoute(r, { vehicleMap = new Map(), driverMap = new Map() } = {
         }
       : null,
     plannedDate: obj.plannedDate || null,
+    startPoint: serializeStartPoint(obj.startPoint) || serializeStartPoint(company?.headquarters),
     stops,
     stopsCount: stops.length,
     completedStopsCount: completedStops,
@@ -70,6 +88,10 @@ function serializeRoute(r, { vehicleMap = new Map(), driverMap = new Map() } = {
     distanceTraveledMeters: obj.distanceTraveledMeters || 0,
     routeDistanceMeters: obj.routeDistanceMeters ?? null,
     routeDurationSec: obj.routeDurationSec ?? null,
+    plannedRouteCoordinates: obj.plannedRouteCoordinates || [],
+    remainingDistanceMeters: obj.remainingDistanceMeters ?? null,
+    remainingDurationSec: obj.remainingDurationSec ?? null,
+    remainingRouteCoordinates: obj.remainingRouteCoordinates || [],
     lastPositionAt: obj.lastPositionAt || null,
     trackLength: (obj.track || []).length,
     createdBy: obj.createdBy || null,
@@ -82,13 +104,16 @@ function serializeRoute(r, { vehicleMap = new Map(), driverMap = new Map() } = {
 async function buildLookupMaps(routes) {
   const vehicleIds = [...new Set(routes.map((r) => r.vehicleId?.toString()).filter(Boolean))];
   const driverIds = [...new Set(routes.map((r) => r.driverId?.toString()).filter(Boolean))];
-  const [vehicles, drivers] = await Promise.all([
+  const companyIds = [...new Set(routes.map((r) => r.companyId?.toString()).filter(Boolean))];
+  const [vehicles, drivers, companies] = await Promise.all([
     vehicleIds.length ? Vehicle.find({ _id: { $in: vehicleIds } }).lean() : [],
     driverIds.length ? Driver.find({ _id: { $in: driverIds } }).lean() : [],
+    companyIds.length ? Company.find({ _id: { $in: companyIds } }).select('headquarters').lean() : [],
   ]);
   return {
     vehicleMap: new Map(vehicles.map((v) => [v._id.toString(), v])),
     driverMap: new Map(drivers.map((d) => [d._id.toString(), d])),
+    companyMap: new Map(companies.map((c) => [c._id.toString(), c])),
   };
 }
 
@@ -192,16 +217,37 @@ router.post('/', async (req, res, next) => {
     }
 
     const Model = await getRouteModel(req.user.companyId);
+    const company = req.user.companyId
+      ? await Company.findById(req.user.companyId).select('headquarters').lean()
+      : null;
     const route = await Model.create({
       companyId: req.user.companyId || null,
       title: title.trim(),
       vehicleId: vehicleId || null,
       driverId: driverId || null,
       plannedDate: plannedDate ? new Date(plannedDate) : null,
+      startPoint: serializeStartPoint(company?.headquarters),
       status: 'zaplanowana',
       stops: stopsSnapshot,
       createdBy: req.user.id,
     });
+
+    // Wyznacz realną drogę już przy planowaniu. Awaria publicznego OSRM nie
+    // blokuje zapisu — mapa ma wtedy bezpieczny fallback do linii punktowej.
+    try {
+      const plannedPoints = route.startPoint?.lat != null
+        ? [route.startPoint, ...route.stops]
+        : route.stops;
+      if (plannedPoints.filter((p) => p.lat != null && p.lng != null).length >= 2) {
+        const result = await computeRouteDistance(plannedPoints, { includeGeometry: true });
+        route.routeDistanceMeters = result.distanceMeters;
+        route.routeDurationSec = result.durationSec;
+        route.plannedRouteCoordinates = result.coordinates;
+        await route.save();
+      }
+    } catch (err) {
+      console.warn('OSRM nie odpowiedział podczas planowania trasy:', err.message);
+    }
 
     // Zamówienia z trasy przechodzą w status "w trasie"
     const OrderModel = await getOrderModel(req.user.companyId);
@@ -251,6 +297,29 @@ router.put('/:id', async (req, res, next) => {
     }
 
     await route.save();
+    if (stops !== undefined) {
+      route.remainingDistanceMeters = null;
+      route.remainingDurationSec = null;
+      route.remainingRouteCoordinates = [];
+      route.lastRoutingAt = null;
+      try {
+        const plannedPoints = route.startPoint?.lat != null
+          ? [route.startPoint, ...route.stops]
+          : route.stops;
+        if (plannedPoints.filter((p) => p.lat != null && p.lng != null).length >= 2) {
+          const result = await computeRouteDistance(plannedPoints, { includeGeometry: true });
+          route.routeDistanceMeters = result.distanceMeters;
+          route.routeDurationSec = result.durationSec;
+          route.plannedRouteCoordinates = result.coordinates;
+        }
+      } catch (err) {
+        route.routeDistanceMeters = null;
+        route.routeDurationSec = null;
+        route.plannedRouteCoordinates = [];
+        console.warn('OSRM nie odpowiedział po edycji trasy:', err.message);
+      }
+      await route.save();
+    }
     const maps = await buildLookupMaps([route]);
     res.json(serializeRoute(route, maps));
   } catch (err) {
@@ -307,6 +376,10 @@ router.get('/:id/track', async (req, res, next) => {
       distanceTraveledMeters: obj.distanceTraveledMeters || 0,
       routeDistanceMeters: obj.routeDistanceMeters ?? null,
       routeDurationSec: obj.routeDurationSec ?? null,
+      plannedRouteCoordinates: obj.plannedRouteCoordinates || [],
+      remainingDistanceMeters: obj.remainingDistanceMeters ?? null,
+      remainingDurationSec: obj.remainingDurationSec ?? null,
+      remainingRouteCoordinates: obj.remainingRouteCoordinates || [],
       lastPositionAt: obj.lastPositionAt || null,
       completedStopsCount: (obj.stops || []).filter((s) => s.completedAt).length,
       stopsCount: (obj.stops || []).length,

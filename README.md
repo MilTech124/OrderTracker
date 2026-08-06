@@ -54,7 +54,7 @@ Po wylogowaniu i ponownym logowaniu rola będzie aktywna.
 ### Admin
 - Widok wszystkich zamówień z filtrami (użytkownik, status, data dostawy)
 - Lista wszystkich użytkowników
-- **Planowanie trasy**: zaznacz zamówienia checkboxami → drag&drop kolejności → eksport do Google Maps jako link nawigacyjny
+- **Planowanie trasy**: zaznacz zamówienia checkboxami → drag&drop kolejności → trasa drogowa od zapisanej siedziby firmy → eksport do Google Maps
 - Auto-podział na kilka linków przy >10 punktach (limit Google Maps URL)
 
 ### Kierowcy (Driver tracking)
@@ -62,15 +62,17 @@ Osobny panel pod `/driver/login` z własnym kontem (`Driver`, niezależnym od `U
 - Admin tworzy kierowców w panelu **Kierowcy** (`/admin/drivers`).
 - Admin przypisuje kierowcę do trasy w **Zaplanowane trasy** → szczegóły trasy.
 - Po ustawieniu statusu trasy na **w realizacji**, kierowca widzi trasę w swoim panelu.
-- **GPS**: kierowca otwiera trasę w telefonie → przeglądarka wysyła pozycję co ~45 s
+- **GPS**: kierowca otwiera trasę w telefonie → przeglądarka wysyła pozycję co ~20 s
   (`navigator.geolocation.watchPosition`), wymaga zgody na lokalizację.
-- **Dystans trasy** liczony raz przez OSRM (domyślnie publiczny `router.project-osrm.org`,
+- **Dystans i geometria trasy** liczone przez OSRM od siedziby, a podczas jazdy
+  okresowo od bieżącej pozycji do nieukończonych przystanków (domyślnie publiczny `router.project-osrm.org`,
   można podmienić zmienną `OSRM_BASE_URL` na własny kontener).
-- **Ślad (track)**: rolling buffer max 100 ostatnich pozycji; przyrost przebytego
+- **Ślad (track)**: rolling buffer max 500 ostatnich pozycji; przyrost przebytego
   dystansu liczony haversine lokalnie.
-- **Podgląd admina**: w szczegółach aktywnej trasy pojawia się panel śledzenia
-  (status online, dystans przebyte/całkowite, ostatnia aktualizacja, % odhaczonych
-  przystanków). Pełne dane: `GET /api/routes/:id/track`.
+- **Podgląd admina**: w szczegółach aktywnej trasy mapa pokazuje marker kierowcy,
+  jego ślad i pozostałą drogę, odświeżane co 15 s; panel śledzenia pokazuje
+  status online, dystans przebyty/pozostały, ostatnią aktualizację i liczbę
+  odhaczonych przystanków. Pełne dane: `GET /api/routes/:id/track`.
 - Kierowca odhacza przystanki w swoim panelu (`PATCH /api/driver/routes/:id/stop/:i/complete`),
   co automatycznie zmienia status zamówienia na `dostarczone`.
 
@@ -83,6 +85,7 @@ Osobny panel pod `/driver/login` z własnym kontem (`Driver`, niezależnym od `U
 - `PATCH /api/driver/routes/:id/stop/:stopIndex/complete` — toggle odhaczenia przystanku
 - `GET  /api/routes/:id/track` — pełne dane śledzenia dla admina
 - `GET/POST/PUT/DELETE /api/drivers` — CRUD kierowców (admin+)
+- `GET /api/companies/current` i `PUT /api/companies/current/headquarters` — siedziba firmy
 
 #### Migracja `driverId` (User → Driver)
 Wcześniej `routeSchema.driverId` wskazywało na `User`. Po zmianie referencji na `Driver`

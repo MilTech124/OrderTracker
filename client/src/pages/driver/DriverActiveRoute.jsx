@@ -129,16 +129,33 @@ export default function DriverActiveRoute() {
 
   const stops = route.stops || [];
   const completedCount = stops.filter((s) => s.completedAt).length;
-  const stopPoints = stops.filter((s) => s.lat != null).map((s) => [s.lat, s.lng]);
+  const validStops = stops.filter((s) => s.lat != null && s.lng != null);
+  const stopPoints = validStops.map((s) => [s.lat, s.lng]);
   const driverPos = track.currentPos
     ? [track.currentPos.lat, track.currentPos.lng]
     : route.currentLocation?.lat != null
     ? [route.currentLocation.lat, route.currentLocation.lng]
     : null;
   const trackPath = (route.track || []).map((p) => [p.lat, p.lng]);
+  const remainingStops = stops.filter((s) => !s.completedAt);
+  const remainingPoints = remainingStops
+    .filter((s) => s.lat != null && s.lng != null)
+    .map((s) => [s.lat, s.lng]);
+  const activeRoutePath = driverPos ? [driverPos, ...remainingPoints] : remainingPoints;
+  const remainingRoadPath = (
+    track.serverData?.remainingRouteCoordinates || route.remainingRouteCoordinates || []
+  )
+    .filter((point) => Array.isArray(point) && point.length >= 2)
+    .map(([lng, lat]) => [lat, lng]);
+  const displayedRoutePath = remainingRoadPath.length > 1 ? remainingRoadPath : activeRoutePath;
 
-  // Link do Google Maps dla nawigacji
-  const mapsUrls = buildRouteUrls(stops);
+  // Pierwszy etap zawsze startuje z GPS kierowcy. Gdy przeglądarka nie zdążyła
+  // jeszcze podać współrzędnych, Google Maps użyje bieżącej pozycji urządzenia.
+  const navigationOrigin = driverPos ? { lat: driverPos[0], lng: driverPos[1] } : null;
+  const mapsUrls = buildRouteUrls(remainingStops, {
+    origin: navigationOrigin,
+    useCurrentLocation: !navigationOrigin,
+  });
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -184,17 +201,17 @@ export default function DriverActiveRoute() {
                 <Marker
                   key={i}
                   position={p}
-                  icon={makeStopIcon(i, stopPoints.length, !!stops[i]?.completedAt)}
+                  icon={makeStopIcon(i, stopPoints.length, !!validStops[i]?.completedAt)}
                 >
                   <Popup>
-                    <strong>{i + 1}. {stops[i]?.title || stops[i]?.city}</strong>
+                    <strong>{i + 1}. {validStops[i]?.title || validStops[i]?.city}</strong>
                     <br />
-                    {formatAddress(stops[i])}
+                    {formatAddress(validStops[i])}
                   </Popup>
                 </Marker>
               ))}
-              {stopPoints.length > 1 && (
-                <Polyline positions={stopPoints} pathOptions={{ color: '#2563eb', dashArray: '6 6' }} />
+              {displayedRoutePath.length > 1 && (
+                <Polyline positions={displayedRoutePath} pathOptions={{ color: '#2563eb', dashArray: '6 6', weight: 4 }} />
               )}
               {trackPath.length > 1 && (
                 <Polyline positions={trackPath} pathOptions={{ color: '#f59e0b', weight: 4, opacity: 0.6 }} />
@@ -214,16 +231,24 @@ export default function DriverActiveRoute() {
         </div>
 
         {/* Dystans + nawigacja */}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-3 gap-2.5">
           <div className="card p-3 text-center">
             <p className="text-xs text-slate-500">Przebyte</p>
             <p className="text-lg font-bold text-slate-900">
-              {formatDistance(route.distanceTraveledMeters || (track.currentPos ? 0 : 0))}
+              {formatDistance(track.serverData?.distanceTraveledMeters ?? route.distanceTraveledMeters ?? 0)}
             </p>
           </div>
           <div className="card p-3 text-center">
             <p className="text-xs text-slate-500">Całkowita trasa (OSRM)</p>
-            <p className="text-lg font-bold text-slate-900">{formatDistance(route.routeDistanceMeters)}</p>
+            <p className="text-lg font-bold text-slate-900">
+              {formatDistance(track.serverData?.routeDistanceMeters ?? route.routeDistanceMeters)}
+            </p>
+          </div>
+          <div className="card p-3 text-center">
+            <p className="text-xs text-slate-500">Pozostało od Ciebie</p>
+            <p className="text-lg font-bold text-brand-700">
+              {formatDistance(track.serverData?.remainingDistanceMeters ?? route.remainingDistanceMeters)}
+            </p>
           </div>
         </div>
 

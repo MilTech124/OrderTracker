@@ -12,19 +12,29 @@ export function formatAddress(stop) {
   return parts.join(', ');
 }
 
-function buildSingleUrl(stops) {
+function formatLocation(point) {
+  const lat = Number(point?.lat);
+  const lng = Number(point?.lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng)) return `${lat},${lng}`;
+  return formatAddress(point || {});
+}
+
+// externalOrigin oznacza punkt spoza listy dostaw: siedzibę firmy albo aktualną
+// pozycję kierowcy. Dla useCurrentLocation bez współrzędnych Google Maps samo
+// pobierze pozycję urządzenia, bo parametr origin zostanie pominięty.
+function buildSingleUrl(stops, { externalOrigin = null, useCurrentLocation = false } = {}) {
   if (stops.length === 0) return null;
-  if (stops.length === 1) {
-    const dest = encodeURIComponent(formatAddress(stops[0]));
-    return `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving`;
-  }
-  const origin = encodeURIComponent(formatAddress(stops[0]));
-  const destination = encodeURIComponent(formatAddress(stops[stops.length - 1]));
-  const waypoints = stops
-    .slice(1, -1)
-    .map((s) => encodeURIComponent(formatAddress(s)))
+  const hasExternalOrigin = externalOrigin || useCurrentLocation;
+  const destination = encodeURIComponent(formatLocation(stops[stops.length - 1]));
+  const waypointStops = hasExternalOrigin ? stops.slice(0, -1) : stops.slice(1, -1);
+  const waypoints = waypointStops
+    .map((s) => encodeURIComponent(formatLocation(s)))
     .join('|');
-  let url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&travelmode=driving`;
+  let url = `https://www.google.com/maps/dir/?api=1&destination=${destination}&travelmode=driving`;
+  if (externalOrigin) url += `&origin=${encodeURIComponent(formatLocation(externalOrigin))}`;
+  else if (!useCurrentLocation && stops.length > 1) {
+    url += `&origin=${encodeURIComponent(formatLocation(stops[0]))}`;
+  }
   if (waypoints) url += `&waypoints=${waypoints}`;
   return url;
 }
@@ -32,12 +42,20 @@ function buildSingleUrl(stops) {
 // Dzieli trasę na etapy (chunki) — każdy do MAX_STOPS_PER_LINK punktów,
 // kolejny etap zaczyna się od ostatniego punktu poprzedniego (łańcuch).
 // Zwraca: [{ url, stops: [...], from: <numer-przystanku-globalny>, to: <numer-przystanku-globalny> }]
-export function buildRouteStages(stops) {
-  const valid = stops.filter((s) => formatAddress(s).trim().length > 0);
+export function buildRouteStages(stops, { origin = null, useCurrentLocation = false } = {}) {
+  const valid = stops.filter((s) => {
+    const hasCoordinates = Number.isFinite(Number(s?.lat)) && Number.isFinite(Number(s?.lng));
+    return hasCoordinates || formatAddress(s).trim().length > 0;
+  });
   if (valid.length === 0) return [];
 
   if (valid.length <= MAX_STOPS_PER_LINK) {
-    return [{ url: buildSingleUrl(valid), stops: valid, from: 1, to: valid.length }];
+    return [{
+      url: buildSingleUrl(valid, { externalOrigin: origin, useCurrentLocation }),
+      stops: valid,
+      from: 1,
+      to: valid.length,
+    }];
   }
 
   const stages = [];
@@ -46,7 +64,10 @@ export function buildRouteStages(stops) {
     const end = Math.min(i + MAX_STOPS_PER_LINK, valid.length);
     const chunk = valid.slice(i, end);
     stages.push({
-      url: buildSingleUrl(chunk),
+      url: buildSingleUrl(
+        chunk,
+        stages.length === 0 ? { externalOrigin: origin, useCurrentLocation } : {}
+      ),
       stops: chunk,
       from: i + 1,
       to: end,
@@ -58,6 +79,6 @@ export function buildRouteStages(stops) {
 }
 
 // Zachowane dla wstecznej kompatybilności.
-export function buildRouteUrls(stops) {
-  return buildRouteStages(stops).map((s) => s.url);
+export function buildRouteUrls(stops, options) {
+  return buildRouteStages(stops, options).map((s) => s.url);
 }

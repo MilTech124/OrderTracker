@@ -4,6 +4,7 @@ import {
   Truck, UserRound, Calendar, Banknote, AlertTriangle,
 } from 'lucide-react';
 import RouteMap from '../Map/RouteMap.jsx';
+import RouteTrackingMap from '../Map/RouteTrackingMap.jsx';
 import RouteTrackingInfo from './RouteTrackingInfo.jsx';
 import { buildRouteStages, formatAddress } from '../../lib/googleMapsLink.js';
 import { buildShareText } from '../../lib/routeShare.js';
@@ -21,7 +22,10 @@ export default function RouteDetailsModal({ route, onClose }) {
     () => (route?.stops || []).map((s, i) => ({ ...s, id: s.orderId || `stop-${i}` })),
     [route],
   );
-  const stages = useMemo(() => buildRouteStages(stops), [stops]);
+  const stages = useMemo(
+    () => buildRouteStages(stops, { origin: route?.startPoint }),
+    [stops, route?.startPoint],
+  );
   const isMultiStage = stages.length > 1;
 
   const shareText = useMemo(
@@ -102,13 +106,26 @@ export default function RouteDetailsModal({ route, onClose }) {
 
         {/* Mapa */}
         <div className="h-64 md:h-80 shrink-0 border-b border-slate-100">
-          <RouteMap stops={stops} backgroundOrders={[]} />
+          {route.driver && route.status === 'w_realizacji' && isPremium(user?.companyPlan) ? (
+            <RouteTrackingMap route={{ ...route, stops }} autoRefreshMs={15000} />
+          ) : (
+            <RouteMap
+              stops={stops}
+              startPoint={route.startPoint}
+              routeCoordinates={route.plannedRouteCoordinates}
+              backgroundOrders={[]}
+            />
+          )}
         </div>
 
         {/* Śledzenie kierowcy (gdy przypisany i trasa aktywna) */}
         {route.driver && route.status === 'w_realizacji' && (
           <div className="px-5 pt-4 shrink-0">
-            <RouteTrackingInfo routeId={route.id} locked={!isPremium(user?.companyPlan)} />
+            <RouteTrackingInfo
+              routeId={route.id}
+              autoRefreshMs={isPremium(user?.companyPlan) ? 15000 : 0}
+              locked={!isPremium(user?.companyPlan)}
+            />
           </div>
         )}
 

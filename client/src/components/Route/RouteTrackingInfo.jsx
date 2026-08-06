@@ -140,8 +140,8 @@ export default function RouteTrackingInfo({ routeId, autoRefreshMs = 0, locked =
             />
             <Metric
               icon={<MapPin size={12} />}
-              label="Trasa (OSRM)"
-              value={formatDistance(data.routeDistanceMeters)}
+              label="Pozostało"
+              value={formatDistance(data.remainingDistanceMeters ?? data.routeDistanceMeters)}
             />
             <Metric
               icon={<Clock size={12} />}
@@ -149,9 +149,10 @@ export default function RouteTrackingInfo({ routeId, autoRefreshMs = 0, locked =
               value={`${data.completedStopsCount ?? 0}/${data.stopsCount ?? 0}`}
             />
           </div>
-          {data.routeDurationSec != null && (
+          {(data.remainingDurationSec ?? data.routeDurationSec) != null && (
             <p className="text-xs text-slate-500 text-center">
-              Szacowany czas trasy: <strong>{formatDuration(data.routeDurationSec)}</strong>
+              Szacowany czas od bieżącej pozycji:{' '}
+              <strong>{formatDuration(data.remainingDurationSec ?? data.routeDurationSec)}</strong>
             </p>
           )}
           <p className="text-xs text-slate-400 text-center">

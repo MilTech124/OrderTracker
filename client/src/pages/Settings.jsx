@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Settings as SettingsIcon, RotateCcw, Check, Truck, ChevronRight } from 'lucide-react';
+import { Settings as SettingsIcon, RotateCcw, Check, Truck, ChevronRight, MapPin, LocateFixed, Loader2 } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { URGENCY_LABEL } from '../lib/urgency.js';
+import { api } from '../lib/api.js';
+import { geocodeAddress } from '../lib/geocode.js';
+import { COUNTRIES } from '../lib/countries.js';
+import MapPicker from '../components/Map/MapPicker.jsx';
 
 const COLOR_FIELDS = [
   { key: 'overdue', label: URGENCY_LABEL.overdue, hint: 'Data dostawy już minęła' },
@@ -35,6 +39,25 @@ export default function Settings() {
   const { urgency, colorMode } = settings;
   const [saved, setSaved] = useState(false);
   const canManageFleet = user?.role === 'admin' || user?.role === 'superadmin';
+  const canManageHeadquarters = canManageFleet && !!user?.companyId;
+  const [headquarters, setHeadquarters] = useState({
+    name: 'Siedziba firmy', address: '', postalCode: '', city: '', country: 'pl', lat: null, lng: null,
+  });
+  const [headquartersLoading, setHeadquartersLoading] = useState(false);
+  const [headquartersSaving, setHeadquartersSaving] = useState(false);
+  const [headquartersGeocoding, setHeadquartersGeocoding] = useState(false);
+  const [headquartersError, setHeadquartersError] = useState('');
+
+  useEffect(() => {
+    if (!canManageHeadquarters) return;
+    setHeadquartersLoading(true);
+    api.get('/companies/current')
+      .then((r) => {
+        if (r.data.headquarters) setHeadquarters(r.data.headquarters);
+      })
+      .catch((err) => setHeadquartersError(err.response?.data?.error || 'Nie udało się pobrać siedziby'))
+      .finally(() => setHeadquartersLoading(false));
+  }, [canManageHeadquarters]);
 
   function flashSaved() {
     setSaved(true);
@@ -54,6 +77,41 @@ export default function Settings() {
   function setColor(key, value) {
     updateSettings({ urgency: { colors: { [key]: value } } });
     flashSaved();
+  }
+
+  function updateHeadquarters(field, value) {
+    setHeadquarters((prev) => ({
+      ...prev,
+      [field]: value,
+      ...(['address', 'postalCode', 'city', 'country'].includes(field) ? { lat: null, lng: null } : {}),
+    }));
+  }
+
+  async function locateHeadquarters() {
+    setHeadquartersGeocoding(true);
+    setHeadquartersError('');
+    try {
+      const result = await geocodeAddress(headquarters);
+      setHeadquarters((prev) => ({ ...prev, lat: result.lat, lng: result.lng }));
+    } catch (err) {
+      setHeadquartersError(err.message || 'Nie udało się znaleźć siedziby');
+    } finally {
+      setHeadquartersGeocoding(false);
+    }
+  }
+
+  async function saveHeadquarters() {
+    setHeadquartersSaving(true);
+    setHeadquartersError('');
+    try {
+      const { data } = await api.put('/companies/current/headquarters', headquarters);
+      setHeadquarters(data.headquarters);
+      flashSaved();
+    } catch (err) {
+      setHeadquartersError(err.response?.data?.error || 'Nie udało się zapisać siedziby');
+    } finally {
+      setHeadquartersSaving(false);
+    }
   }
 
   return (
@@ -153,6 +211,72 @@ export default function Settings() {
       {canManageFleet && (
         <div className="card p-4 space-y-3">
           <h2 className="font-semibold">Zarządzanie firmą</h2>
+          {canManageHeadquarters && (
+            <div className="rounded-xl border border-slate-200 p-3 space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="grid place-items-center w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 shrink-0">
+                  <MapPin size={17} />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">Siedziba i początek tras</p>
+                  <p className="text-xs text-slate-500">Nowe trasy biura będą liczone od tego miejsca.</p>
+                </div>
+              </div>
+
+              {headquartersLoading ? (
+                <div className="py-6 flex justify-center text-slate-400"><Loader2 className="animate-spin" size={20} /></div>
+              ) : (
+                <>
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    <input className="input text-sm" placeholder="Nazwa, np. Magazyn główny"
+                      value={headquarters.name || ''}
+                      onChange={(e) => updateHeadquarters('name', e.target.value)} />
+                    <select className="input text-sm" value={headquarters.country || 'pl'}
+                      onChange={(e) => updateHeadquarters('country', e.target.value)}>
+                      {COUNTRIES.map((country) => (
+                        <option key={country.code} value={country.code}>{country.name}</option>
+                      ))}
+                    </select>
+                    <input className="input text-sm sm:col-span-2" placeholder="Ulica i numer"
+                      value={headquarters.address || ''}
+                      onChange={(e) => updateHeadquarters('address', e.target.value)} />
+                    <input className="input text-sm" placeholder="Kod pocztowy"
+                      value={headquarters.postalCode || ''}
+                      onChange={(e) => updateHeadquarters('postalCode', e.target.value)} />
+                    <input className="input text-sm" placeholder="Miasto"
+                      value={headquarters.city || ''}
+                      onChange={(e) => updateHeadquarters('city', e.target.value)} />
+                  </div>
+                  <button type="button" onClick={locateHeadquarters}
+                    disabled={headquartersGeocoding || (!headquarters.address && !headquarters.city)}
+                    className="btn btn-secondary text-xs w-full justify-center">
+                    {headquartersGeocoding ? <Loader2 size={14} className="animate-spin" /> : <LocateFixed size={14} />}
+                    Znajdź adres na mapie
+                  </button>
+                  <MapPicker
+                    value={headquarters.lat != null && headquarters.lng != null
+                      ? { lat: headquarters.lat, lng: headquarters.lng }
+                      : null}
+                    onChange={({ lat, lng }) => setHeadquarters((prev) => ({ ...prev, lat, lng }))}
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    Możesz kliknąć mapę, aby precyzyjnie ustawić bramę wyjazdową lub magazyn.
+                  </p>
+                  {headquartersError && (
+                    <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                      {headquartersError}
+                    </p>
+                  )}
+                  <button type="button" onClick={saveHeadquarters}
+                    disabled={headquartersSaving || headquarters.lat == null || headquarters.lng == null}
+                    className="btn btn-primary text-sm w-full justify-center">
+                    {headquartersSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+                    Zapisz siedzibę
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           <Link
             to="/admin/vehicles"
             className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-brand-300 hover:bg-brand-50/40 transition-colors"
