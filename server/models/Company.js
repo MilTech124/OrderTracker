@@ -15,6 +15,10 @@ const companySchema = new mongoose.Schema(
       lat: { type: Number, default: null },
       lng: { type: Number, default: null },
     },
+    // Klucz API do integracji z aplikacjami zewnętrznymi (POST /api/integration/orders).
+    // Jeden klucz na firmę. Indeksowany dla szybkiego wyszukiwania firmy po kluczu.
+    apiKey: { type: String, default: null, index: true },
+    apiKeyCreatedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

@@ -36,7 +36,48 @@ router.get('/current', async (req, res, next) => {
       name: company.name,
       plan: company.plan || 'basic',
       headquarters: serializeHeadquarters(company.headquarters),
+      // Klucza API NIE zwracamy — widoczny jest tylko raz, przy generowaniu.
+      hasApiKey: !!company.apiKey,
+      apiKeyCreatedAt: company.apiKeyCreatedAt || null,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Generuje (lub regeneruje) klucz API dla firmy. Zwraca klucz JEDEN RAZ —
+// po odświeżeniu strony widać już tylko fakt jego istnienia.
+router.post('/current/api-key', requireMinRole('admin'), async (req, res, next) => {
+  try {
+    if (!req.user.companyId) {
+      return res.status(400).json({ error: 'Administrator nie jest przypisany do firmy' });
+    }
+    const apiKey = 'otk_' + require('crypto').randomBytes(20).toString('hex');
+    const company = await Company.findByIdAndUpdate(
+      req.user.companyId,
+      { apiKey, apiKeyCreatedAt: new Date() },
+      { new: true }
+    );
+    if (!company) return res.status(404).json({ error: 'Nie znaleziono firmy' });
+    res.status(201).json({ apiKey: company.apiKey, apiKeyCreatedAt: company.apiKeyCreatedAt });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Cofa (unieważnia) klucz API. Stary klucz natychmiast przestaje działać.
+router.delete('/current/api-key', requireMinRole('admin'), async (req, res, next) => {
+  try {
+    if (!req.user.companyId) {
+      return res.status(400).json({ error: 'Administrator nie jest przypisany do firmy' });
+    }
+    const company = await Company.findByIdAndUpdate(
+      req.user.companyId,
+      { apiKey: null, apiKeyCreatedAt: null },
+      { new: true }
+    );
+    if (!company) return res.status(404).json({ error: 'Nie znaleziono firmy' });
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

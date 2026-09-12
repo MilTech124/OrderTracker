@@ -17,6 +17,7 @@ import Settings from './pages/Settings.jsx';
 import DriverLogin from './pages/driver/DriverLogin.jsx';
 import DriverDashboard from './pages/driver/DriverDashboard.jsx';
 import DriverActiveRoute from './pages/driver/DriverActiveRoute.jsx';
+import IntegrationPage from './pages/IntegrationPage.jsx';
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -62,6 +63,9 @@ export default function App() {
       <Navbar />
       <main className="flex-1">
         <Routes>
+          {/* Publiczna strona z instrukcją integracji API — bez logowania */}
+          <Route path="/integracja" element={<IntegrationPage />} />
+
           <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
           <Route path="/register" element={user ? <Navigate to="/" replace /> : <Register />} />
 

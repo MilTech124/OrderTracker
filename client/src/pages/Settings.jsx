@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Settings as SettingsIcon, RotateCcw, Check, Truck, ChevronRight, MapPin, LocateFixed, Loader2 } from 'lucide-react';
+import { Settings as SettingsIcon, RotateCcw, Check, Truck, ChevronRight, MapPin, LocateFixed, Loader2, KeyRound, Copy, AlertTriangle } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { URGENCY_LABEL } from '../lib/urgency.js';
@@ -47,6 +47,13 @@ export default function Settings() {
   const [headquartersSaving, setHeadquartersSaving] = useState(false);
   const [headquartersGeocoding, setHeadquartersGeocoding] = useState(false);
   const [headquartersError, setHeadquartersError] = useState('');
+  // Klucz API do integracji z aplikacjami zewnętrznymi.
+  const [hasApiKey, setHasApiKey] = useState(false);
+  const [apiKeyCreatedAt, setApiKeyCreatedAt] = useState(null);
+  const [newApiKey, setNewApiKey] = useState(''); // pokazany raz po wygenerowaniu
+  const [apiKeySaving, setApiKeySaving] = useState(false);
+  const [apiKeyCopied, setApiKeyCopied] = useState(false);
+  const [apiKeyError, setApiKeyError] = useState('');
 
   useEffect(() => {
     if (!canManageHeadquarters) return;
@@ -54,10 +61,56 @@ export default function Settings() {
     api.get('/companies/current')
       .then((r) => {
         if (r.data.headquarters) setHeadquarters(r.data.headquarters);
+        setHasApiKey(!!r.data.hasApiKey);
+        setApiKeyCreatedAt(r.data.apiKeyCreatedAt || null);
       })
       .catch((err) => setHeadquartersError(err.response?.data?.error || 'Nie udało się pobrać siedziby'))
       .finally(() => setHeadquartersLoading(false));
   }, [canManageHeadquarters]);
+
+  async function generateApiKey() {
+    if (hasApiKey && !window.confirm(
+      'Firma ma już klucz API. Wygenerowanie nowego unieważni stary — integracje korzystające ze starego klucza przestaną działać. Kontynuować?'
+    )) return;
+    setApiKeySaving(true);
+    setApiKeyError('');
+    try {
+      const { data } = await api.post('/companies/current/api-key');
+      setNewApiKey(data.apiKey);
+      setHasApiKey(true);
+      setApiKeyCreatedAt(data.apiKeyCreatedAt);
+    } catch (err) {
+      setApiKeyError(err.response?.data?.error || 'Nie udało się wygenerować klucza');
+    } finally {
+      setApiKeySaving(false);
+    }
+  }
+
+  async function revokeApiKey() {
+    if (!window.confirm('Cofnąć klucz API? Wszystkie integracje korzystające z tego klucza przestaną działać natychmiast.')) return;
+    setApiKeySaving(true);
+    setApiKeyError('');
+    try {
+      await api.delete('/companies/current/api-key');
+      setHasApiKey(false);
+      setApiKeyCreatedAt(null);
+      setNewApiKey('');
+    } catch (err) {
+      setApiKeyError(err.response?.data?.error || 'Nie udało się cofnąć klucza');
+    } finally {
+      setApiKeySaving(false);
+    }
+  }
+
+  async function copyApiKey() {
+    try {
+      await navigator.clipboard.writeText(newApiKey);
+      setApiKeyCopied(true);
+      setTimeout(() => setApiKeyCopied(false), 1500);
+    } catch {
+      // ignora — użytkownik może skopiować ręcznie
+    }
+  }
 
   function flashSaved() {
     setSaved(true);
@@ -275,6 +328,87 @@ export default function Settings() {
                   </button>
                 </>
               )}
+            </div>
+          )}
+          {canManageHeadquarters && (
+            <div className="rounded-xl border border-slate-200 p-3 space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="grid place-items-center w-9 h-9 rounded-xl bg-amber-50 text-amber-700 shrink-0">
+                  <KeyRound size={17} />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">Klucz API — integracja</p>
+                  <p className="text-xs text-slate-500">
+                    Pozwala innym aplikacjom wysyłać zamówienia do Twojego konta.{' '}
+                    <Link to="/integracja" target="_blank" className="text-brand-600 underline">
+                      Instrukcja integracji
+                    </Link>
+                  </p>
+                </div>
+              </div>
+
+              {newApiKey ? (
+                <div className="space-y-2">
+                  <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                    <span>
+                      Skopiuj klucz teraz — <b>nie będzie więcej pokazany</b>. Jeśli go zgubisz,
+                      trzeba będzie wygenerować nowy (stary przestanie działać).
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      readOnly
+                      value={newApiKey}
+                      className="input text-xs font-mono flex-1"
+                      onFocus={(e) => e.target.select()}
+                    />
+                    <button type="button" onClick={copyApiKey} className="btn btn-secondary text-xs">
+                      {apiKeyCopied ? <Check size={14} /> : <Copy size={14} />}
+                      {apiKeyCopied ? 'Skopiowano' : 'Kopiuj'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-xs text-slate-600">
+                  {hasApiKey ? (
+                    <p>
+                      ✅ Klucz aktywny
+                      {apiKeyCreatedAt ? ` (utworzony: ${new Date(apiKeyCreatedAt).toLocaleString('pl-PL')})` : ''}.
+                    </p>
+                  ) : (
+                    <p>Brak klucza. Wygeneruj, aby uruchomić integrację.</p>
+                  )}
+                </div>
+              )}
+
+              {apiKeyError && (
+                <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  {apiKeyError}
+                </p>
+              )}
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={generateApiKey}
+                  disabled={apiKeySaving}
+                  className="btn btn-primary text-xs flex-1 justify-center"
+                >
+                  {apiKeySaving ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
+                  {hasApiKey ? 'Wygeneruj nowy klucz' : 'Wygeneruj klucz API'}
+                </button>
+                {hasApiKey && !newApiKey && (
+                  <button
+                    type="button"
+                    onClick={revokeApiKey}
+                    disabled={apiKeySaving}
+                    className="btn btn-secondary text-xs"
+                  >
+                    Cofnij klucz
+                  </button>
+                )}
+              </div>
             </div>
           )}
           <Link

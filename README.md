@@ -103,6 +103,23 @@ już poprawnie z modelu `Driver`.
 
 ---
 
+## Integracja API (przyjmowanie zamówień z zewnątrz)
+
+Order-tracker posiada publiczny endpoint, który pozwala **innym aplikacjom**
+(sklepom internetowym, systemom ERP/CRM, formularzom) wysyłać zamówienia
+jednym przyciskiem. Autoryzacja przez **klucz API** (jeden na firmę, generowany
+w panelu Ustawienia → Zarządzanie firmą). Adres jest automatycznie geokodowany
+przez Nominatim, więc aplikacja zewnętrzna wysyła same dane adresowe.
+
+- `POST /api/integration/orders` — utworzenie zamówienia (nagłówek `X-Api-Key`)
+- `POST /api/companies/current/api-key` — generowanie klucza API (admin)
+- `DELETE /api/companies/current/api-key` — cofnięcie klucza (admin)
+
+Pełna dokumentacja, lista pól i przykłady kodu (PHP, JavaScript, Python, cURL):
+**[INTEGRACJA_API.md](./INTEGRACJA_API.md)**.
+
+---
+
 ## Stack
 
 | Warstwa | Technologia |
@@ -123,5 +140,6 @@ już poprawnie z modelu `Driver`.
 Order-tracker/
 ├─ server/        # Express API
 ├─ client/        # React + Vite SPA
-└─ README.md
+├─ README.md
+└─ INTEGRACJA_API.md  # Dokumentacja API do integracji z aplikacjami zewnętrznymi
 ```

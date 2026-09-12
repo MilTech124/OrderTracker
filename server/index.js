@@ -11,6 +11,7 @@ const plannedRoutesRoutes = require('./routes/plannedRoutes.routes');
 const driversRoutes = require('./routes/drivers.routes');
 const driverAuthRoutes = require('./routes/driverAuth.routes').router;
 const driverTrackingRoutes = require('./routes/driverTracking.routes');
+const integrationRoutes = require('./routes/integration.routes');
 const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
@@ -59,6 +60,7 @@ app.use('/api/routes', plannedRoutesRoutes);
 app.use('/api/drivers', driversRoutes);
 app.use('/api/driver-auth', driverAuthRoutes);
 app.use('/api/driver', driverTrackingRoutes);
+app.use('/api/integration/orders', integrationRoutes);
 
 app.use(errorHandler);
 

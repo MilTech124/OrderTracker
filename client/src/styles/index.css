@@ -119,4 +119,18 @@ button, select, input[type="checkbox"] {
   .badge-w_realizacji { @apply bg-amber-50 text-amber-700 ring-amber-600/20; }
   .badge-zakonczona   { @apply bg-emerald-50 text-emerald-700 ring-emerald-600/20; }
   .badge-anulowana    { @apply bg-slate-100 text-slate-500 ring-slate-500/20; }
+
+  /* Strona integracji API (/integracja) */
+  .inline-code {
+    @apply bg-slate-100 text-brand-700 px-1.5 py-0.5 rounded-md text-[0.85em] font-mono;
+  }
+  .link {
+    @apply text-brand-600 underline decoration-brand-300 underline-offset-2 hover:text-brand-700;
+  }
+  .prose-integration {
+    @apply text-[15px] leading-relaxed text-slate-600;
+  }
+  .prose-integration code { @apply bg-slate-100 text-brand-700 px-1.5 py-0.5 rounded-md text-[0.85em] font-mono; }
+  .prose-integration strong { @apply text-slate-800 font-semibold; }
+  .prose-integration ul { @apply my-2 space-y-1; }
 }
