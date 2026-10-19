@@ -8,6 +8,7 @@ const router = express.Router();
 router.use(authRequired, requireMinRole('admin'));
 
 function serializeVehicle(v) {
+  const last = v.lastPosition;
   return {
     id: v._id,
     companyId: v.companyId || null,
@@ -15,6 +16,9 @@ function serializeVehicle(v) {
     plate: v.plate,
     capacity: v.capacity || '',
     notes: v.notes || '',
+    trackerId: v.trackerId || '',
+    // Ostatni sygnał z lokalizatora w pojeździe (jeśli jest zamontowany i wysyła dane).
+    lastSignalAt: last?.ts || null,
     createdAt: v.createdAt,
   };
 }
@@ -27,6 +31,14 @@ function scopeFilter(req) {
       : {};
   }
   return { companyId: req.user.companyId ? new mongoose.Types.ObjectId(req.user.companyId) : null };
+}
+
+// Lokalizator jest przypisany do jednego pojazdu w firmie (indeks unikalny) — czytelny komunikat.
+function handleDuplicateTracker(err, res, next) {
+  if (err?.code === 11000) {
+    return res.status(409).json({ error: 'Ten lokalizator jest już przypisany do innego pojazdu' });
+  }
+  return next(err);
 }
 
 // GET /api/vehicles
@@ -42,7 +54,7 @@ router.get('/', async (req, res, next) => {
 // POST /api/vehicles
 router.post('/', async (req, res, next) => {
   try {
-    const { name, plate, capacity, notes } = req.body;
+    const { name, plate, capacity, notes, trackerId } = req.body;
     if (!name?.trim() || !plate?.trim()) {
       return res.status(400).json({ error: 'Nazwa i numer rejestracyjny są wymagane' });
     }
@@ -52,10 +64,11 @@ router.post('/', async (req, res, next) => {
       plate: plate.trim(),
       capacity: capacity || '',
       notes: notes || '',
+      trackerId,
     });
     res.status(201).json(serializeVehicle(vehicle));
   } catch (err) {
-    next(err);
+    handleDuplicateTracker(err, res, next);
   }
 });
 
@@ -65,7 +78,7 @@ router.put('/:id', async (req, res, next) => {
     const vehicle = await Vehicle.findOne({ _id: req.params.id, ...scopeFilter(req) });
     if (!vehicle) return res.status(404).json({ error: 'Nie znaleziono pojazdu' });
 
-    const { name, plate, capacity, notes } = req.body;
+    const { name, plate, capacity, notes, trackerId } = req.body;
     if (name !== undefined) {
       if (!name.trim()) return res.status(400).json({ error: 'Nazwa jest wymagana' });
       vehicle.name = name.trim();
@@ -76,11 +89,21 @@ router.put('/:id', async (req, res, next) => {
     }
     if (capacity !== undefined) vehicle.capacity = capacity;
     if (notes !== undefined) vehicle.notes = notes;
+    if (trackerId !== undefined) {
+      const previous = vehicle.trackerId;
+      vehicle.trackerId = trackerId; // setter w schemacie zamienia puste wartości na null
+      // Zmiana lokalizatora = stare dane pozycji nie należą już do tego urządzenia.
+      if (previous !== vehicle.trackerId) {
+        vehicle.lastPosition = {
+          lat: null, lng: null, speed: null, heading: null, ts: null, receivedAt: null, ignition: null, source: null,
+        };
+      }
+    }
 
     await vehicle.save();
     res.json(serializeVehicle(vehicle));
   } catch (err) {
-    next(err);
+    handleDuplicateTracker(err, res, next);
   }
 });
 

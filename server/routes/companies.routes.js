@@ -5,9 +5,22 @@ const User = require('../models/User');
 const { getOrderModel, clearModelCache } = require('../lib/getOrderModel');
 const { getRouteModel, clearRouteModelCache } = require('../lib/getRouteModel');
 const { authRequired, requireMinRole } = require('../middleware/auth');
+const { requirePremium, clearPlanCache } = require('../middleware/plan');
 
 const router = express.Router();
 router.use(authRequired);
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// Ustawienia planowania z wartościami domyślnymi (starsze firmy nie mają tego pola).
+function serializePlanning(planning) {
+  return {
+    serviceMinutes: Number.isFinite(planning?.serviceMinutes) ? planning.serviceMinutes : 15,
+    workdayStart: planning?.workdayStart || '08:00',
+    workdayEnd: planning?.workdayEnd || '16:00',
+    returnToBase: !!planning?.returnToBase,
+  };
+}
 
 function serializeHeadquarters(headquarters) {
   if (!headquarters) return null;
@@ -36,9 +49,12 @@ router.get('/current', async (req, res, next) => {
       name: company.name,
       plan: company.plan || 'basic',
       headquarters: serializeHeadquarters(company.headquarters),
-      // Klucza API NIE zwracamy — widoczny jest tylko raz, przy generowaniu.
+      planning: serializePlanning(company.planning),
+      // Kluczy API NIE zwracamy — widoczne są tylko raz, przy generowaniu.
       hasApiKey: !!company.apiKey,
       apiKeyCreatedAt: company.apiKeyCreatedAt || null,
+      hasGpsKey: !!company.gpsApiKey,
+      gpsApiKeyCreatedAt: company.gpsApiKeyCreatedAt || null,
     });
   } catch (err) {
     next(err);
@@ -120,6 +136,84 @@ router.put('/current/headquarters', requireMinRole('admin'), async (req, res, ne
   }
 });
 
+// Admin ustawia wspólne dla firmy parametry planowania tras: przybliżony czas pobytu na
+// przystanku, godziny pracy i powrót do siedziby. Używane przy „Zaplanuj mi” i do ETA.
+router.put('/current/planning', requireMinRole('admin'), async (req, res, next) => {
+  try {
+    if (!req.user.companyId) {
+      return res.status(400).json({ error: 'Administrator nie jest przypisany do firmy' });
+    }
+    const { serviceMinutes, workdayStart, workdayEnd, returnToBase } = req.body || {};
+
+    const minutes = Number(serviceMinutes);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 480) {
+      return res.status(400).json({ error: 'Czas pobytu na przystanku musi być liczbą całkowitą 1–480 minut' });
+    }
+    if (!HHMM.test(String(workdayStart)) || !HHMM.test(String(workdayEnd))) {
+      return res.status(400).json({ error: 'Godziny pracy podaj w formacie GG:MM (np. 08:00)' });
+    }
+    if (String(workdayEnd) <= String(workdayStart)) {
+      return res.status(400).json({ error: 'Koniec dnia pracy musi być późniejszy niż początek' });
+    }
+    if (returnToBase !== undefined && typeof returnToBase !== 'boolean') {
+      return res.status(400).json({ error: 'Pole „powrót do siedziby” musi być wartością logiczną' });
+    }
+
+    const planning = {
+      serviceMinutes: minutes,
+      workdayStart: String(workdayStart),
+      workdayEnd: String(workdayEnd),
+      returnToBase: !!returnToBase,
+    };
+    const company = await Company.findByIdAndUpdate(
+      req.user.companyId,
+      { planning },
+      { new: true, runValidators: true }
+    );
+    if (!company) return res.status(404).json({ error: 'Nie znaleziono firmy' });
+    res.json({ planning: serializePlanning(company.planning) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Klucz GPS dla lokalizatorów w pojazdach (Premium) — osobny od klucza zamówień.
+// Zwracany JEDEN RAZ przy generowaniu; po odświeżeniu widać tylko fakt jego istnienia.
+router.post('/current/gps-key', requireMinRole('admin'), requirePremium(), async (req, res, next) => {
+  try {
+    if (!req.user.companyId) {
+      return res.status(400).json({ error: 'Administrator nie jest przypisany do firmy' });
+    }
+    const gpsApiKey = 'gps_' + require('crypto').randomBytes(20).toString('hex');
+    const company = await Company.findByIdAndUpdate(
+      req.user.companyId,
+      { gpsApiKey, gpsApiKeyCreatedAt: new Date() },
+      { new: true }
+    );
+    if (!company) return res.status(404).json({ error: 'Nie znaleziono firmy' });
+    res.status(201).json({ apiKey: company.gpsApiKey, apiKeyCreatedAt: company.gpsApiKeyCreatedAt });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/current/gps-key', requireMinRole('admin'), async (req, res, next) => {
+  try {
+    if (!req.user.companyId) {
+      return res.status(400).json({ error: 'Administrator nie jest przypisany do firmy' });
+    }
+    const company = await Company.findByIdAndUpdate(
+      req.user.companyId,
+      { gpsApiKey: null, gpsApiKeyCreatedAt: null },
+      { new: true }
+    );
+    if (!company) return res.status(404).json({ error: 'Nie znaleziono firmy' });
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.use(requireMinRole('superadmin'));
 
 // GET /api/companies – lista firm z liczbą userów i zamówień
@@ -186,6 +280,8 @@ router.patch('/:id/plan', async (req, res, next) => {
       { new: true }
     );
     if (!company) return res.status(404).json({ error: 'Nie znaleziono firmy' });
+    // Plan jest cache'owany po stronie serwera (middleware/plan.js) — odśwież od razu.
+    clearPlanCache(company._id);
     res.json({ id: company._id, name: company.name, plan: company.plan });
   } catch (err) {
     next(err);

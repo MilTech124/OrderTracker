@@ -8,7 +8,7 @@ const User = require('../models/User');
 const router = express.Router();
 
 // Wszystkie endpointy integracyjne autoryzowane kluczem API (nie JWT).
-router.use(apiKeyRequired);
+router.use(apiKeyRequired('orders'));
 
 const VALID_STATUSES = ['nowe', 'w_trakcie', 'w_trasie', 'dostarczone', 'anulowane'];
 
@@ -73,6 +73,16 @@ router.post('/', async (req, res, next) => {
 
     const status = VALID_STATUSES.includes(b.status) ? b.status : 'nowe';
 
+    // Opcjonalny czas na miejscu (min) — nadpisuje domyślny czas pobytu firmy (np. montaż).
+    let serviceMinutes = null;
+    if (b.serviceMinutes !== undefined && b.serviceMinutes !== null && b.serviceMinutes !== '') {
+      const n = Number(b.serviceMinutes);
+      if (!Number.isFinite(n) || n < 0 || n > 600) {
+        return res.status(400).json({ error: 'Pole "serviceMinutes" musi być liczbą od 0 do 600' });
+      }
+      serviceMinutes = Math.round(n);
+    }
+
     const doc = {
       userId: owner._id,
       companyId,
@@ -87,6 +97,7 @@ router.post('/', async (req, res, next) => {
       deliveryDate: b.deliveryDate ? new Date(b.deliveryDate) : undefined,
       details: typeof b.details === 'string' ? b.details : '',
       amount: b.amount != null && b.amount !== '' ? Number(b.amount) : null,
+      serviceMinutes,
       status,
       ...(location ? { location } : {}),
     };

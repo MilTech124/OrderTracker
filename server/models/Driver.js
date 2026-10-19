@@ -13,11 +13,15 @@ const driverSchema = new mongoose.Schema(
     licenseNumber: { type: String, default: '' },
     defaultVehicleId: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle', default: null },
     active: { type: Boolean, default: true },
+    // Kiedy kierowca potwierdził informację o śledzeniu lokalizacji podczas trasy.
+    trackingNoticeAckAt: { type: Date, default: null },
   },
   { timestamps: true }
 );
 
-driverSchema.methods.toPublicJSON = function () {
+// companyPlan — świeży plan firmy (basic/premium), doklejany przez wywołującego, bo plan
+// leży w innym dokumencie. Panel kierowcy używa go do wygaszania funkcji premium.
+driverSchema.methods.toPublicJSON = function (companyPlan = null) {
   return {
     id: this._id,
     companyId: this.companyId || null,
@@ -27,6 +31,8 @@ driverSchema.methods.toPublicJSON = function () {
     licenseNumber: this.licenseNumber || '',
     defaultVehicleId: this.defaultVehicleId || null,
     active: this.active,
+    companyPlan,
+    trackingNoticeAckAt: this.trackingNoticeAckAt || null,
     createdAt: this.createdAt,
   };
 };

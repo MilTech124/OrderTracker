@@ -13,6 +13,20 @@ function buildScopeFilter(req) {
   return { userId: new mongoose.Types.ObjectId(req.user.id) };
 }
 
+// Czas na miejscu (min) — opcjonalne nadpisanie domyślnego czasu pobytu z ustawień firmy.
+// undefined = pole nie podane, null = wyczyść, liczba 0–600 = wartość.
+function parseServiceMinutes(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 600) {
+    const err = new Error('Czas na miejscu musi być liczbą od 0 do 600 minut');
+    err.status = 400;
+    throw err;
+  }
+  return Math.round(n);
+}
+
 function serializeOrder(o) {
   const obj = o.toObject ? o.toObject() : o;
   const [lng, lat] = obj.location?.coordinates || [];
@@ -31,6 +45,7 @@ function serializeOrder(o) {
     deliveryDate: obj.deliveryDate,
     details: obj.details,
     amount: obj.amount ?? null,
+    serviceMinutes: obj.serviceMinutes ?? null,
     status: obj.status,
     lat: lat ?? null,
     lng: lng ?? null,
@@ -123,6 +138,7 @@ router.post('/', async (req, res, next) => {
   try {
     const { title, firstName, lastName, phone, postalCode, city, address, country, deliveryDate, details, amount, lat, lng, status } = req.body;
     if (!title) return res.status(400).json({ error: 'Tytuł jest wymagany' });
+    const serviceMinutes = parseServiceMinutes(req.body.serviceMinutes);
 
     const hasCoords = typeof lat === 'number' && typeof lng === 'number' && isFinite(lat) && isFinite(lng);
     const doc = {
@@ -133,6 +149,7 @@ router.post('/', async (req, res, next) => {
       deliveryDate: deliveryDate ? new Date(deliveryDate) : undefined,
       details,
       amount: amount != null && amount !== '' ? Number(amount) : null,
+      serviceMinutes: serviceMinutes ?? null,
       status: status || 'nowe',
       ...(hasCoords ? { location: { type: 'Point', coordinates: [lng, lat] } } : {}),
     };
@@ -155,6 +172,8 @@ router.put('/:id', async (req, res, next) => {
 
     const fields = ['title', 'firstName', 'lastName', 'phone', 'postalCode', 'city', 'address', 'country', 'details', 'amount', 'status'];
     for (const f of fields) if (req.body[f] !== undefined) order[f] = req.body[f];
+    const serviceMinutes = parseServiceMinutes(req.body.serviceMinutes);
+    if (serviceMinutes !== undefined) order.serviceMinutes = serviceMinutes;
     if (req.body.deliveryDate !== undefined) {
       order.deliveryDate = req.body.deliveryDate ? new Date(req.body.deliveryDate) : null;
     }

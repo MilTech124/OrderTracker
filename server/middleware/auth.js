@@ -9,6 +9,11 @@ function authRequired(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Brak tokenu' });
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
+    // Token kierowcy (role:'driver') jest podpisany tym samym sekretem — nie może dawać
+    // dostępu do endpointów pracowników (np. tworzenia zamówień). Kierowca ma własne API.
+    if (payload.role === 'driver') {
+      return res.status(403).json({ error: 'Token kierowcy nie daje dostępu do panelu firmy' });
+    }
     req.user = {
       id: payload.id,
       role: payload.role,

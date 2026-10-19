@@ -5,10 +5,17 @@ const Driver = require('../models/Driver');
 const Vehicle = require('../models/Vehicle');
 const { getRouteModel } = require('../lib/getRouteModel');
 const { authRequired, requireMinRole } = require('../middleware/auth');
-const { signDriverToken } = require('./driverAuth.routes');
+const { clearDriverCache } = require('../middleware/driverAuth');
 
 const router = express.Router();
 router.use(authRequired, requireMinRole('admin'));
+
+// Domyślny pojazd musi należeć do tej samej firmy co kierowca.
+async function vehicleBelongsToCompany(vehicleId, companyId) {
+  if (!vehicleId) return true;
+  if (!mongoose.isValidObjectId(vehicleId)) return false;
+  return !!(await Vehicle.exists({ _id: vehicleId, companyId: companyId || null }));
+}
 
 function serializeDriver(d) {
   const obj = d.toPublicJSON ? d.toPublicJSON() : d;
@@ -65,6 +72,9 @@ router.post('/', async (req, res, next) => {
 
     const existing = await Driver.findOne({ email: email.toLowerCase() });
     if (existing) return res.status(409).json({ error: 'Kierowca z tym emailem już istnieje' });
+    if (!(await vehicleBelongsToCompany(defaultVehicleId, req.user.companyId))) {
+      return res.status(400).json({ error: 'Nie znaleziono pojazdu w Twojej firmie' });
+    }
 
     const passwordHash = await bcrypt.hash(password, 10);
     const driver = await Driver.create({
@@ -104,10 +114,17 @@ router.put('/:id', async (req, res, next) => {
     if (fullName !== undefined) driver.fullName = fullName.trim();
     if (phone !== undefined) driver.phone = phone;
     if (licenseNumber !== undefined) driver.licenseNumber = licenseNumber;
-    if (defaultVehicleId !== undefined) driver.defaultVehicleId = defaultVehicleId || null;
+    if (defaultVehicleId !== undefined) {
+      if (!(await vehicleBelongsToCompany(defaultVehicleId, driver.companyId))) {
+        return res.status(400).json({ error: 'Nie znaleziono pojazdu w firmie kierowcy' });
+      }
+      driver.defaultVehicleId = defaultVehicleId || null;
+    }
     if (active !== undefined) driver.active = !!active;
 
     await driver.save();
+    // Dezaktywacja/zmiana hasła ma działać od razu — wyczyść podręczny stan konta.
+    clearDriverCache(driver._id);
     res.json(serializeDriver(driver));
   } catch (err) {
     next(err);
@@ -130,6 +147,7 @@ router.delete('/:id', async (req, res, next) => {
     }
 
     await driver.deleteOne();
+    clearDriverCache(driver._id);
     res.json({ ok: true });
   } catch (err) {
     next(err);
