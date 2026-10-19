@@ -109,6 +109,7 @@ Wysyłasz obiekt JSON z poniższymi polami. **Tylko `title` jest wymagane.**
 | `deliveryDate` | nie | string (data ISO) | — | Planowana data dostawy, np. `"2026-08-15"`. |
 | `details` | nie | string | `""` | Dowolne uwagi. |
 | `amount` | nie | number | `null` | Kwota zamówienia (np. `149.90`). |
+| `serviceMinutes` | nie | number (0–600) | `null` | Przybliżony czas pobytu u klienta w minutach (np. `90` dla montażu). Gdy pominięty, planer trasy używa domyślnego czasu pobytu z Ustawień firmy. |
 | `lat`, `lng` | nie | number | automatycznie | Współrzędne GPS. **Pomiń** — serwer sam ustala z adresu. |
 
 ### Minimalne zamówienie (tylko wymagane pole)

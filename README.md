@@ -1,10 +1,12 @@
 # Order Tracker
 
-Aplikacja do trackowania zamówień na mapie. Stack: **React + Vite (client)**, **Node.js + Express + MongoDB (server)**, **Leaflet + OpenStreetMap** (mapa), **Nominatim** (geokodowanie), **Google Maps Directions URL** (eksport tras).
+Aplikacja do trackowania zamówień na mapie i planowania tras dostaw. Stack: **React + Vite (client, PWA)**, **Node.js + Express + MongoDB (server)**, **Leaflet + OpenStreetMap** (mapa), **Nominatim** (geokodowanie), **OSRM** (trasy drogowe, czasy przejazdu), **Google Maps** (podgląd/nawigacja).
 
-Dwie role:
+Role:
 - `user` – dodaje i zarządza własnymi zamówieniami, widzi tylko swoje pinezki.
-- `admin` – widzi wszystkie zamówienia, filtruje, planuje trasę (drag&drop kolejności) i eksportuje do Google Maps.
+- `admin` – dyspozytor firmy: wszystkie zamówienia, planowanie tras, kierowcy, pojazdy, ustawienia firmy.
+- `superadmin` – zarządza firmami i ich planami (Basic / Premium).
+- `driver` – osobne konto kierowcy z własnym panelem na telefonie (`/driver`).
 
 ---
 
@@ -19,7 +21,7 @@ Dwie role:
 cd server
 npm install
 cp .env.example .env
-# uzupełnij MONGODB_URI i JWT_SECRET
+# uzupełnij MONGODB_URI i JWT_SECRET (pozostałe zmienne są opisane w .env.example)
 npm run dev
 ```
 Serwer startuje na `http://localhost:4000`.
@@ -40,83 +42,140 @@ db.users.updateOne({ email: 'twoj@email.com' }, { $set: { role: 'admin' } })
 ```
 Po wylogowaniu i ponownym logowaniu rola będzie aktywna.
 
+### 5. Testy
+```bash
+cd server && npm test   # optymalizator tras, OSRM, harmonogram, GPS, middleware, schemat (bez bazy)
+cd client && npm test   # formatery, linki Google Maps, planowanie, kontroler śledzenia GPS
+cd driver-app && npm test   # aplikacja kierowcy: śledzenie, outbox, kontrakt z serwerem
+```
+Testy nie łączą się z bazą ani z siecią.
+
 ---
 
 ## Funkcje
 
 ### User
 - Rejestracja / logowanie
-- Dodawanie zamówień: tytuł, imię, nazwisko, kod pocztowy, miasto, adres, data dostawy, szczegóły
+- Dodawanie zamówień: tytuł, imię, nazwisko, kod pocztowy, miasto, adres, data dostawy, szczegóły, **czas na miejscu (min)**
 - Automatyczne geokodowanie adresu przez Nominatim → pinezka na mapie
 - Edycja, zmiana statusu (Nowe / W trasie / Dostarczone / Anulowane), usuwanie
 - Mapa z własnymi zamówieniami, popup z danymi
 
 ### Admin
-- Widok wszystkich zamówień z filtrami (użytkownik, status, data dostawy)
-- Lista wszystkich użytkowników
-- **Planowanie trasy**: zaznacz zamówienia checkboxami → drag&drop kolejności → trasa drogowa od zapisanej siedziby firmy → eksport do Google Maps
-- Auto-podział na kilka linków przy >10 punktach (limit Google Maps URL)
+- Widok wszystkich zamówień z filtrami (użytkownik, status, data dostawy), import/eksport CSV
+- Lista użytkowników, kierowców i pojazdów (w tym identyfikator lokalizatora GPS)
+- **Planowanie trasy** (`/admin/routes`): zaznacz zamówienia (także „zaznacz wszystkie widoczne”) → **„Zaplanuj mi”**
+  układa kolejność o najkrótszym czasie jazdy od siedziby firmy (dokładnie do 15 przystanków, powyżej heurystyka
+  z lokalnym przeszukiwaniem) albo ułóż ręcznie przeciągając. Planer pokazuje dystans, czas jazdy, **czas na miejscu**,
+  szacowany powrót i godzinę przyjazdu do każdego przystanku (czasy szacunkowe, bez korków), ostrzega o przekroczeniu
+  dnia pracy i rysuje trasę drogową na mapie. **Liczba przystanków nie jest ograniczona.**
+  Po zaznaczeniu **„Powrót”** trasa kończy się w siedzibie: powrót wchodzi do optymalizacji (kolejność i ostatni przystanek
+  dobierane tak, by cała pętla była najkrótsza), do dystansu, czasu i godziny końca, do linku nawigacji, udostępnianego tekstu,
+  szczegółów trasy oraz panelu kierowcy (po ostatnim przystanku „Nawiguj do siedziby” i ETA powrotu; mapa floty pokazuje „wraca do siedziby”).
+- **Ustawienia → Planowanie tras:** przybliżony czas pobytu w punkcie (można go nadpisać przy zamówieniu, np. montaż 90 min,
+  albo przy przystanku w planerze), godziny pracy, powrót do siedziby.
+- **Zaplanowane trasy:** karty z podsumowaniem czasów, szczegóły z harmonogramem, start/koniec realizacji, udostępnianie
+  (WhatsApp / schowek). Podgląd w Google Maps jest dzielony na etapy po 10 punktów (limit samego Google); kierowca w aplikacji
+  nawiguje do każdego przystanku po kolei, bez limitu.
+- **Mapa floty (Premium):** zakładka w „Zaplanowanych trasach” — pojazdy na trasach w realizacji z kursem, świeżością sygnału
+  (na żywo / nieaktualny / brak sygnału), postępem, następnym przystankiem i opóźnieniem; podgląd trasy i śladu wybranego pojazdu.
+  Źródłem pozycji jest telefon kierowcy lub lokalizator w aucie.
 
-### Kierowcy (Driver tracking)
+### Kierowcy (Driver tracking, plan Premium)
 Osobny panel pod `/driver/login` z własnym kontem (`Driver`, niezależnym od `User`).
-- Admin tworzy kierowców w panelu **Kierowcy** (`/admin/drivers`).
-- Admin przypisuje kierowcę do trasy w **Zaplanowane trasy** → szczegóły trasy.
-- Po ustawieniu statusu trasy na **w realizacji**, kierowca widzi trasę w swoim panelu.
-- **GPS**: kierowca otwiera trasę w telefonie → przeglądarka wysyła pozycję co ~20 s
-  (`navigator.geolocation.watchPosition`), wymaga zgody na lokalizację.
-- **Dystans i geometria trasy** liczone przez OSRM od siedziby, a podczas jazdy
-  okresowo od bieżącej pozycji do nieukończonych przystanków (domyślnie publiczny `router.project-osrm.org`,
-  można podmienić zmienną `OSRM_BASE_URL` na własny kontener).
-- **Ślad (track)**: rolling buffer max 500 ostatnich pozycji; przyrost przebytego
-  dystansu liczony haversine lokalnie.
-- **Podgląd admina**: w szczegółach aktywnej trasy mapa pokazuje marker kierowcy,
-  jego ślad i pozostałą drogę, odświeżane co 15 s; panel śledzenia pokazuje
-  status online, dystans przebyty/pozostały, ostatnią aktualizację i liczbę
-  odhaczonych przystanków. Pełne dane: `GET /api/routes/:id/track`.
-- Kierowca odhacza przystanki w swoim panelu (`PATCH /api/driver/routes/:id/stop/:i/complete`),
-  co automatycznie zmienia status zamówienia na `dostarczone`.
+- Admin tworzy kierowców w panelu **Kierowcy** (`/admin/drivers`) i przypisuje ich do tras.
+- Kierowca w panelu sam **rozpoczyna** trasę („Rozpocznij trasę”), odhacza przystanki i **kończy** trasę (po odhaczeniu
+  wszystkich). Dyspozytor nadal może zmienić status w „Zaplanowanych trasach”.
+- **GPS tylko podczas trasy w realizacji.** Przed pierwszym śledzeniem kierowca potwierdza informację o lokalizacji.
+  Pozycje: w ruchu co ≥15 s lub 30 m, na postoju co minutę; niedokładne fixy (>100 m) są odrzucane. Pozycje trafiają do
+  **kolejki zapisanej w telefonie** i są wysyłane paczkami z ponawianiem, więc brak zasięgu nie powoduje dziur w śladzie.
+  Aplikacja trzyma ekran włączony (Screen Wake Lock), pilnuje sygnału GPS i pokazuje pasek stanu śledzenia.
+- **Ograniczenie platformy:** zwykła strona/PWA nie śledzi po zablokowaniu ekranu ani gdy kierowca przełączy się do
+  aplikacji nawigacji (luka w śladzie jest wtedy zaznaczona na mapie). Pewny ślad daje **lokalizator w aucie** —
+  zob. [INTEGRACJA_GPS_FLOTA.md](./INTEGRACJA_GPS_FLOTA.md).
+- **Geofence „na miejscu”:** serwer wykrywa przyjazd na przystanek (dwa fixy w promieniu ≥75 m, odstęp ≥15 s) i zapisuje
+  `arrivedAt` — widać realny czas pobytu.
+- **ETA na żywo:** pozostała droga i szacowane przyjazdy liczone przez OSRM (odświeżane najwyżej raz na minutę).
+- **Retencja:** ślad GPS tras zakończonych/anulowanych jest czyszczony po `GPS_RETENTION_DAYS` (domyślnie 30 dni).
+- Premium jest **egzekwowane po stronie serwera** (endpointy śledzenia, mapa floty, lokalizatory).
 
 #### Endpointy API kierowców
-- `POST /api/driver-auth/login` — logowanie kierowcy (zwraca JWT z `role: 'driver'`)
+- `POST /api/driver-auth/login` — logowanie kierowcy (zwraca JWT z `role: 'driver'` i świeży plan firmy)
 - `GET  /api/driver-auth/me` — profil zalogowanego kierowcy
-- `GET  /api/driver/routes` — moje aktywne trasy (zaplanowane + w realizacji)
-- `GET  /api/driver/routes/:id` — szczegóły mojej trasy (z danymi trackingowymi)
-- `POST /api/driver/routes/:id/position` — raport pozycji `{ lat, lng, heading?, speed?, accuracy?, recordedAt? }`
-- `PATCH /api/driver/routes/:id/stop/:stopIndex/complete` — toggle odhaczenia przystanku
-- `GET  /api/routes/:id/track` — pełne dane śledzenia dla admina
-- `GET/POST/PUT/DELETE /api/drivers` — CRUD kierowców (admin+)
-- `GET /api/companies/current` i `PUT /api/companies/current/headquarters` — siedziba firmy
+- `POST /api/driver-auth/ack-tracking-notice` — potwierdzenie informacji o lokalizacji
+- `GET  /api/driver/routes` — moje aktywne trasy (zaplanowane + w realizacji), bez śladu i geometrii
+- `GET  /api/driver/routes/:id` — szczegóły mojej trasy (ślad, droga)
+- `POST /api/driver/routes/:id/start` / `finish` — rozpoczęcie / zakończenie trasy
+- `POST /api/driver/routes/:id/positions` — paczka pozycji `{ points: [{ lat, lng, ts, heading?, speed?, accuracy? }] }` (do 50; Premium)
+- `POST /api/driver/routes/:id/position` — pojedyncza pozycja (zgodność wsteczna)
+- `GET  /api/driver/routes/:id/live` — pozostała droga i ETA przystanków (Premium)
+- `POST /api/driver/routes/:id/stop/:stopIndex/photos` — zdjęcie dowodu dostawy (surowy JPEG, nagłówek `X-Upload-Id`, do 3 na przystanek; plik w Vercel Blob)
+- `DELETE /api/driver/routes/:id/stop/:stopIndex/photos/:photoId` — usunięcie zdjęcia zrobionego przez pomyłkę
+- `PUT /api/driver/routes/:id/stop/:stopIndex/signature` — podpis klienta jako obrysy `{ width, height, strokes, signerName? }`
+- `PATCH /api/driver/routes/:id/stop/:stopIndex/complete` — przełączenie odhaczenia przystanku (cofnięcie przywraca zamówienie do `w_trasie`)
 
-#### Migracja `driverId` (User → Driver)
-Wcześniej `routeSchema.driverId` wskazywało na `User`. Po zmianie referencji na `Driver`
-stare ID zostają (bez błędu — po prostu `populate`/lookup zwróci null). Aby podmienić
-stare ID na konta `Driver`:
-
-```js
-// Dla każdej trasy ze starym driverId:
-// 1. Znajdź User po starym driverId → pobierz email/imię.
-// 2. Utwórz lub znajdź Driver o tym samym emailu.
-// 3. Zaktualizuj route.driverId na ID tego Drivera.
-```
-Skrypt jednorazowy można napisać wzorując się na `server/seed.js`. Nowe trasy korzystają
-już poprawnie z modelu `Driver`.
+#### Endpointy API dyspozytora
+- `POST /api/routes/plan` — „Zaplanuj mi” / przeliczenie czasów bez zapisu `{ orderIds, optimize, returnToBase, departAt, serviceMinutes, geometry }`
+- `GET/POST/PUT/PATCH/DELETE /api/routes` — trasy (lista bez geometrii; `GET /:id` z geometrią; zapis liczy harmonogram)
+- `GET  /api/routes/fleet` — mapa floty (Premium)
+- `GET  /api/routes/:id/track` — pełne dane śledzenia trasy (Premium)
+- `GET  /api/routes/:id/stop/:stopIndex/photos/:photoId` — zdjęcie dowodu dostawy (strumień z prywatnego Blob; szczegóły trasy zawierają `proof`)
+- `GET/POST/PUT/DELETE /api/drivers`, `/api/vehicles` — kierowcy i pojazdy (pojazd: `trackerId` = IMEI lokalizatora)
+- `GET /api/companies/current`, `PUT /api/companies/current/headquarters`, `PUT /api/companies/current/planning` — siedziba i ustawienia planowania
+- `POST/DELETE /api/companies/current/api-key` — klucz API zamówień; `POST/DELETE /api/companies/current/gps-key` — klucz GPS (Premium)
 
 ---
 
-## Integracja API (przyjmowanie zamówień z zewnątrz)
+## Strona główna
 
-Order-tracker posiada publiczny endpoint, który pozwala **innym aplikacjom**
+Niezalogowani widzą stronę produktu pod `/` (`client/src/pages/Landing.jsx`, komponenty w `client/src/components/landing/`); zalogowani i kierowcy trafiają do swoich paneli jak dotąd.
+Treść, ceny i kontakt są w jednym pliku: `client/src/components/landing/content.js`.
+
+**Przed publikacją podmień:** adres e-mail kontaktowy (`CONTACT.email`, teraz `kontakt@twoja-domena.pl`), adres w `client/public/sitemap.xml` i (opcjonalnie) `og:image` z pełnym adresem domeny.
+Ceny (5 500 zł jednorazowo, 450 zł/mies.) są informacyjne, obecnie bez płatności online. Do potwierdzenia: czy cena obejmuje plan Premium.
+
+**Efekty 3D i interakcje** (`client/src/components/landing/`): scena „trasa ożywa” (`RouteStage.jsx` + `three/routeScene.js`, czyste `three`) w pięciu aktach sterowanych przewijaniem:
+przystanki spadają na miasto, trasa rysuje się sama, kamera jedzie za furgonetką, nad przystankiem wyskakuje karta dowodu (zdjęcie + podpis), na końcu kamera odlatuje nad flotę.
+Do tego pochylenie 3D ekranów za kursorem (`Tilt`), paralaksa warstw w hero, magnetyczne przyciski, odsłanianie sekcji, tablica odjazdów z prawdziwymi klapkami (split-flap), pasek postępu w nawigacji.
+`three` ładuje się leniwie w osobnym chunku (ok. 139 KB gzip) dopiero blisko sekcji, a renderowanie staje, gdy scena nie jest widoczna lub karta jest ukryta.
+Bez WebGL i przy `prefers-reduced-motion` strona pokazuje statyczną wersję tej samej opowieści; na telefonie mniejsza rozdzielczość renderu.
+
+Zrzuty ekranu w `client/public/landing/` (WebP) to prawdziwe ekrany: panel z konta demonstracyjnego (tylko odczyt, nazwy i dane osobowe podmienione w DOM na neutralne dane demo)
+i aplikacja kierowcy z podglądu web na mocku API. Po zmianie wyglądu aplikacji zrzuty warto odświeżyć. Mapa floty jest ilustracją, bo dane demo nie mają świeżych pozycji.
+
+---
+
+## Integracje (klucz API firmy)
+
+### Zamówienia z zewnątrz
+Order Tracker posiada publiczny endpoint, który pozwala **innym aplikacjom**
 (sklepom internetowym, systemom ERP/CRM, formularzom) wysyłać zamówienia
 jednym przyciskiem. Autoryzacja przez **klucz API** (jeden na firmę, generowany
-w panelu Ustawienia → Zarządzanie firmą). Adres jest automatycznie geokodowany
+w panelu Ustawienia). Adres jest automatycznie geokodowany
 przez Nominatim, więc aplikacja zewnętrzna wysyła same dane adresowe.
 
 - `POST /api/integration/orders` — utworzenie zamówienia (nagłówek `X-Api-Key`)
-- `POST /api/companies/current/api-key` — generowanie klucza API (admin)
-- `DELETE /api/companies/current/api-key` — cofnięcie klucza (admin)
 
 Pełna dokumentacja, lista pól i przykłady kodu (PHP, JavaScript, Python, cURL):
 **[INTEGRACJA_API.md](./INTEGRACJA_API.md)**.
+
+### Lokalizatory GPS w pojazdach (Premium)
+Lokalizator w aucie (np. Teltonika FMC920) wysyła pozycje przez bramkę Traccar do endpointów
+`POST /api/integration/gps` i `POST /api/integration/gps/traccar` (osobny **klucz GPS**). Pojazd łączy się z urządzeniem
+przez pole „ID lokalizatora (IMEI)”. Wybór sprzętu, koszty, montaż, konfiguracja bramki i opis endpointów:
+**[INTEGRACJA_GPS_FLOTA.md](./INTEGRACJA_GPS_FLOTA.md)**.
+
+---
+
+## Zmienne środowiskowe serwera
+
+Pełna lista z opisami: [`server/.env.example`](./server/.env.example). Najważniejsze: `MONGODB_URI`, `JWT_SECRET`,
+`CLIENT_ORIGIN`, `BLOB_READ_WRITE_TOKEN` (magazyn zdjęć dowodu dostawy, Vercel Blob; zależność `@vercel/blob` jest też w głównym `package.json`), `PROOF_RETENTION_DAYS` (domyślnie 90), `OSRM_BASE_URL` (w produkcji własna instancja OSRM — publiczny serwer demo jest tylko do lekkiego,
+niekomercyjnego użytku), `GPS_RETENTION_DAYS`.
+
+Wdrożenie: Vercel (frontend + funkcja serverless `api/index.js`, `maxDuration` 30 s w `vercel.json`). Zależności serwera
+muszą być także w głównym `package.json` (bundel funkcji). Serwerless nie obsługuje WebSocketów ani zadań w tle —
+stąd odpytywanie (polling) na mapie floty i oportunistyczna retencja danych.
 
 ---
 
@@ -124,13 +183,14 @@ Pełna dokumentacja, lista pól i przykłady kodu (PHP, JavaScript, Python, cURL
 
 | Warstwa | Technologia |
 |---|---|
-| Frontend | React 18, Vite, React Router, Tailwind, react-leaflet, @dnd-kit |
-| Backend | Express, Mongoose, JWT, bcryptjs |
+| Frontend | React 18, Vite (PWA), React Router, Tailwind, react-leaflet, @dnd-kit |
+| Backend | Express, Mongoose, JWT, bcryptjs, helmet, express-rate-limit |
 | Baza | MongoDB Atlas (free tier M0) |
 | Mapa | Leaflet + OpenStreetMap |
 | Geokodowanie | Nominatim (OSM) |
-| Routing trasy | Google Maps Directions URL |
-| Dystans/śledzenie kierowcy | OSRM (`router.project-osrm.org`), `navigator.geolocation` |
+| Trasy, czasy, ETA | OSRM (`/route`, `/table`), własny optymalizator (Held-Karp + 2-opt/Or-opt + ILS) |
+| Śledzenie kierowcy | `navigator.geolocation` + kolejka offline + Wake Lock; lokalizatory GPS przez Traccar |
+| Nawigacja | Google Maps / Waze / Apple Maps (linki do przystanku), podgląd trasy w Google Maps |
 
 ---
 
@@ -138,8 +198,12 @@ Pełna dokumentacja, lista pól i przykłady kodu (PHP, JavaScript, Python, cURL
 
 ```
 Order-tracker/
-├─ server/        # Express API
-├─ client/        # React + Vite SPA
+├─ server/        # Express API (routes/, lib/ — optymalizator, OSRM, GPS, middleware/, models/, test/)
+├─ client/        # React + Vite SPA/PWA (pages/, components/, lib/, lib/tracking/, test/)
+├─ driver-app/    # aplikacja kierowcy: React Native / Expo, Android + iOS (GPS w tle) — zob. driver-app/README.md
+├─ api/           # funkcja serverless Vercel (re-eksport serwera)
 ├─ README.md
-└─ INTEGRACJA_API.md  # Dokumentacja API do integracji z aplikacjami zewnętrznymi
+├─ INTEGRACJA_API.md        # Dokumentacja API do integracji zamówień
+└─ INTEGRACJA_GPS_FLOTA.md  # Lokalizatory GPS w pojazdach: wybór, montaż, bramka Traccar, endpointy
+└─ WYTYCZNE_APLIKACJA_KIEROWCY.md  # Zasady panelu kierowcy i wymagania dla przyszłej aplikacji natywnej
 ```
