@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react';
 import {
-  Building2, Users, Plus, Pencil, Trash2, Check, X,
-  ChevronDown, ChevronUp, Loader2, ShieldCheck, User, Shield, Crown
+  Building2, Users, Plus, Pencil, Trash2, Check, X, Loader2, ShieldCheck, User, Shield,
 } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { plural } from '../lib/pl.js';
+import PageHeader from '../components/ui/PageHeader.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
+import { PremiumBadge } from '../components/ui/Status.jsx';
+import { EmptyDriversArt, EmptyVehiclesArt } from '../components/ui/Illustrations.jsx';
 
 const ROLE_LABEL = { superadmin: 'Super Admin', admin: 'Admin', user: 'Użytkownik' };
-const ROLE_COLOR = {
-  superadmin: 'bg-purple-100 text-purple-800',
-  admin: 'bg-blue-100 text-blue-800',
-  user: 'bg-slate-100 text-slate-700',
+const ROLE_ICON = {
+  superadmin: <ShieldCheck size={12} />,
+  admin: <Shield size={12} />,
+  user: <User size={12} />,
 };
-const ROLE_ICON = { superadmin: <ShieldCheck size={12} />, admin: <Shield size={12} />, user: <User size={12} /> };
 
-const TABS = ['companies', 'users'];
-
-// ── Inline editable field ───────────────────────────────────────────────────
+// ── Edycja nazwy w miejscu ────────────────────────────────────────────────────
 function InlineInput({ value, onSave, placeholder }) {
   const [editing, setEditing] = useState(false);
   const [val, setVal] = useState(value);
@@ -27,27 +28,30 @@ function InlineInput({ value, onSave, placeholder }) {
 
   if (!editing) {
     return (
-      <span
-        className="cursor-pointer hover:text-brand-600 flex items-center gap-1 group"
+      <button
+        type="button"
+        className="group flex items-center gap-1.5 text-left font-extrabold text-ink hover:underline hover:decoration-signal hover:decoration-2 hover:underline-offset-4"
         onClick={() => { setVal(value); setEditing(true); }}
+        title="Kliknij, aby zmienić nazwę"
       >
         {value}
-        <Pencil size={11} className="opacity-0 group-hover:opacity-50" />
-      </span>
+        <Pencil size={12} className="text-slate-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+      </button>
     );
   }
   return (
     <span className="flex items-center gap-1">
       <input
         autoFocus
-        className="input py-0.5 px-1.5 text-sm h-7 w-44"
+        className="input h-9 min-h-0 w-48 py-1"
         value={val}
         placeholder={placeholder}
+        aria-label="Nazwa firmy"
         onChange={(e) => setVal(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
       />
-      <button onClick={save} className="text-emerald-600 hover:text-emerald-700"><Check size={15} /></button>
-      <button onClick={() => setEditing(false)} className="text-slate-400 hover:text-slate-600"><X size={15} /></button>
+      <button onClick={save} className="btn btn-ghost btn-icon btn-sm text-green-600" aria-label="Zapisz nazwę"><Check size={16} /></button>
+      <button onClick={() => setEditing(false)} className="btn btn-ghost btn-icon btn-sm" aria-label="Anuluj"><X size={16} /></button>
     </span>
   );
 }
@@ -163,203 +167,193 @@ export default function SuperAdminDashboard() {
     loadUsers();
   }, []);
 
+  const orderTotal = companies.reduce((s, c) => s + (c.orderCount || 0), 0);
+
+  const tabs = [
+    { id: 'companies', label: 'Firmy', count: companies.length, Icon: Building2 },
+    { id: 'users', label: 'Użytkownicy', count: users.length, Icon: Users },
+  ];
+
+  const userWord = (n) => plural(n, 'użytkownik', 'użytkownicy', 'użytkowników');
+
   return (
-    <div className="max-w-5xl mx-auto p-3 md:p-6 space-y-4">
-      <div className="flex items-center gap-3">
-        <ShieldCheck size={28} className="text-purple-600" />
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold">Panel Super Admina</h1>
-          <p className="text-sm text-slate-500">Zarządzaj firmami i użytkownikami</p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 lg:pt-7">
+      <PageHeader
+        title="Panel Super Admina"
+        subtitle={`${companies.length} firm · ${users.length} użytkowników · ${orderTotal} zamówień łącznie`}
+      />
 
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700 flex items-center justify-between">
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">
           {error}
-          <button onClick={() => setError('')}><X size={15} /></button>
+          <button onClick={() => setError('')} aria-label="Zamknij komunikat"><X size={16} /></button>
         </div>
       )}
 
-      {/* Statystyki */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        {[
-          { label: 'Firm', value: companies.length, icon: <Building2 size={20} className="text-brand-600" /> },
-          { label: 'Użytkowników', value: users.length, icon: <Users size={20} className="text-brand-600" /> },
-          { label: 'Zamówień', value: companies.reduce((s, c) => s + (c.orderCount || 0), 0), icon: <ShieldCheck size={20} className="text-brand-600" /> },
-        ].map((s) => (
-          <div key={s.label} className="card p-4 flex items-center gap-3">
-            {s.icon}
-            <div>
-              <p className="text-2xl font-bold">{s.value}</p>
-              <p className="text-xs text-slate-500">{s.label}</p>
-            </div>
-          </div>
+      {/* Zakładki */}
+      <div role="tablist" className="mb-5 flex gap-2">
+        {tabs.map(({ id, label, count, Icon }) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`inline-flex h-11 items-center gap-2 rounded-lg border-2 px-4 text-sm font-bold transition-colors ${
+              tab === id
+                ? 'border-ink bg-ink text-surface'
+                : 'border-slate-200 bg-surface text-slate-700 hover:border-slate-400'
+            }`}
+          >
+            <Icon size={16} /> {label} <span className="num num-sm opacity-80">{count}</span>
+          </button>
         ))}
-      </div>
-
-      {/* Tabs */}
-      <div className="flex rounded-lg overflow-hidden border border-slate-200">
-        <button
-          onClick={() => setTab('companies')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-colors ${tab === 'companies' ? 'bg-brand-600 text-white' : 'bg-white text-slate-600'}`}
-        >
-          <Building2 size={15} /> Firmy ({companies.length})
-        </button>
-        <button
-          onClick={() => setTab('users')}
-          className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-sm font-medium transition-colors ${tab === 'users' ? 'bg-brand-600 text-white' : 'bg-white text-slate-600'}`}
-        >
-          <Users size={15} /> Użytkownicy ({users.length})
-        </button>
       </div>
 
       {/* ── FIRMY ── */}
       {tab === 'companies' && (
-        <div className="card p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Firmy</h2>
-            <button onClick={() => setAddingCompany((v) => !v)} className="btn btn-primary text-sm py-2">
-              <Plus size={15} /> Dodaj firmę
+        <section className="card overflow-hidden">
+          <header className="flex items-center justify-between gap-3 border-b-[3px] border-ink px-4 py-3 sm:px-5">
+            <h2 className="text-base font-extrabold">Firmy</h2>
+            <button onClick={() => setAddingCompany((v) => !v)} className="btn btn-primary btn-sm">
+              <Plus size={16} strokeWidth={2.6} /> Dodaj firmę
             </button>
-          </div>
+          </header>
 
           {addingCompany && (
-            <div className="flex gap-2 p-3 bg-slate-50 rounded-lg border border-slate-200">
+            <div className="flex gap-2 border-b border-slate-200 bg-slate-50 p-3 sm:px-5">
               <input
                 autoFocus
                 className="input flex-1"
                 placeholder="Nazwa firmy"
+                aria-label="Nazwa nowej firmy"
                 value={newCompany}
                 onChange={(e) => setNewCompany(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') addCompany(); if (e.key === 'Escape') setAddingCompany(false); }}
               />
-              <button onClick={addCompany} className="btn btn-primary">Dodaj</button>
-              <button onClick={() => setAddingCompany(false)} className="btn btn-secondary"><X size={15} /></button>
+              <button onClick={addCompany} className="btn btn-dark">Dodaj</button>
+              <button onClick={() => setAddingCompany(false)} className="btn btn-secondary btn-icon" aria-label="Anuluj"><X size={16} /></button>
             </div>
           )}
 
           {loading ? (
-            <p className="text-sm text-slate-500 text-center py-4">Ładowanie…</p>
+            <div className="space-y-px p-3" aria-busy="true">
+              {[0, 1, 2].map((i) => <div key={i} className="skeleton h-14 w-full" />)}
+            </div>
           ) : companies.length === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-6">Brak firm. Dodaj pierwszą.</p>
+            <EmptyState art={EmptyVehiclesArt} title="Brak firm" text="Dodaj pierwszą firmę, aby przypisać do niej użytkowników." />
           ) : (
-            <div className="divide-y divide-slate-100">
+            <ul>
               {companies.map((c) => {
                 const isPremium = c.plan === 'premium';
                 return (
-                  <div key={c.id} className="flex items-center gap-3 py-3">
-                    <Building2 size={18} className="text-slate-400 shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
+                  <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 px-4 py-3 last:border-b-0 sm:px-5">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
+                      <Building2 size={19} />
+                    </span>
+                    <div className="min-w-0 flex-1 basis-48">
+                      <div className="flex flex-wrap items-center gap-2">
                         <InlineInput value={c.name} placeholder="Nazwa firmy" onSave={(name) => renameCompany(c.id, name)} />
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
-                          isPremium
-                            ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-white shadow'
-                            : 'bg-slate-100 text-slate-500'
-                        }`}>
-                          {isPremium && <Crown size={10} />}
-                          {isPremium ? 'Premium' : 'Podstawowy'}
-                        </span>
+                        {isPremium ? <PremiumBadge /> : <span className="badge badge-plain">Podstawowy</span>}
                       </div>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        {c.userCount} użytkownik{c.userCount === 1 ? '' : c.userCount < 5 ? 'ów'.slice(0,-1)+'i' : 'ów'} · {c.orderCount} zamówień
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        <span className="tabular-nums">{c.userCount}</span> {userWord(c.userCount)} · <span className="tabular-nums">{c.orderCount}</span> zamówień
                       </p>
                     </div>
-                    <button
-                      onClick={() => togglePlan(c)}
-                      className={`text-xs px-2.5 py-1.5 rounded-lg font-medium transition-colors shrink-0 ${
-                        isPremium
-                          ? 'text-slate-500 bg-slate-100 hover:bg-slate-200'
-                          : 'text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200'
-                      }`}
-                      title={isPremium ? 'Przełącz na plan podstawowy' : 'Aktywuj plan Premium'}
-                    >
-                      {isPremium ? 'Wyłącz Premium' : 'Aktywuj Premium'}
-                    </button>
-                    <button
-                      onClick={() => deleteCompany(c)}
-                      className="text-red-400 hover:text-red-600 p-1.5 rounded hover:bg-red-50 transition-colors shrink-0"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => togglePlan(c)}
+                        className={`btn btn-sm ${isPremium ? 'btn-secondary' : 'btn-primary'}`}
+                        title={isPremium ? 'Przełącz na plan podstawowy' : 'Aktywuj plan Premium'}
+                      >
+                        {isPremium ? 'Wyłącz Premium' : 'Aktywuj Premium'}
+                      </button>
+                      <button
+                        onClick={() => deleteCompany(c)}
+                        className="btn btn-ghost btn-icon btn-sm hover:text-danger"
+                        aria-label={`Usuń firmę ${c.name}`}
+                        title="Usuń firmę"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
       )}
 
       {/* ── UŻYTKOWNICY ── */}
       {tab === 'users' && (
-        <div className="card p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Użytkownicy</h2>
-            <button onClick={() => setShowAddUser((v) => !v)} className="btn btn-primary text-sm py-2">
-              <Plus size={15} /> Dodaj użytkownika
+        <section className="card overflow-hidden">
+          <header className="flex items-center justify-between gap-3 border-b-[3px] border-ink px-4 py-3 sm:px-5">
+            <h2 className="text-base font-extrabold">Użytkownicy</h2>
+            <button onClick={() => setShowAddUser((v) => !v)} className="btn btn-primary btn-sm">
+              <Plus size={16} strokeWidth={2.6} /> Dodaj użytkownika
             </button>
-          </div>
+          </header>
 
           {/* Formularz dodawania */}
           {showAddUser && (
-            <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
-              <h3 className="text-sm font-semibold">Nowy użytkownik</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-3 border-b border-slate-200 bg-slate-50 p-4 sm:px-5">
+              <h3 className="text-sm font-extrabold">Nowy użytkownik</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="label">Email *</label>
-                  <input className="input" type="email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} />
+                  <label className="label" htmlFor="sa-email">Email *</label>
+                  <input id="sa-email" className="input" type="email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} />
                 </div>
                 <div>
-                  <label className="label">Hasło * (min. 6 znaków)</label>
-                  <input className="input" type="password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} />
+                  <label className="label" htmlFor="sa-pass">Hasło * (min. 6 znaków)</label>
+                  <input id="sa-pass" className="input" type="password" autoComplete="new-password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} />
                 </div>
                 <div>
-                  <label className="label">Imię i nazwisko</label>
-                  <input className="input" value={newUser.fullName} onChange={(e) => setNewUser({ ...newUser, fullName: e.target.value })} />
+                  <label className="label" htmlFor="sa-name">Imię i nazwisko</label>
+                  <input id="sa-name" className="input" value={newUser.fullName} onChange={(e) => setNewUser({ ...newUser, fullName: e.target.value })} />
                 </div>
                 <div>
-                  <label className="label">Rola</label>
-                  <select className="input" value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>
+                  <label className="label" htmlFor="sa-role">Rola</label>
+                  <select id="sa-role" className="input" value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}>
                     <option value="user">Użytkownik</option>
                     <option value="admin">Admin</option>
                     <option value="superadmin">Super Admin</option>
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="label">Firma</label>
-                  <select className="input" value={newUser.companyId} onChange={(e) => setNewUser({ ...newUser, companyId: e.target.value })}>
+                  <label className="label" htmlFor="sa-company">Firma</label>
+                  <select id="sa-company" className="input" value={newUser.companyId} onChange={(e) => setNewUser({ ...newUser, companyId: e.target.value })}>
                     <option value="">— bez firmy —</option>
                     {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
               </div>
               <div className="flex gap-2">
-                <button onClick={addUser} disabled={savingUser} className="btn btn-primary text-sm">
-                  {savingUser && <Loader2 size={14} className="animate-spin" />} Dodaj
+                <button onClick={addUser} disabled={savingUser} className="btn btn-primary">
+                  {savingUser && <Loader2 size={15} className="animate-spin" />} Dodaj
                 </button>
-                <button onClick={() => setShowAddUser(false)} className="btn btn-secondary text-sm"><X size={14} /> Anuluj</button>
+                <button onClick={() => setShowAddUser(false)} className="btn btn-secondary"><X size={15} /> Anuluj</button>
               </div>
             </div>
           )}
 
           {/* Lista użytkowników */}
           {users.length === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-6">Brak użytkowników.</p>
+            <EmptyState art={EmptyDriversArt} title="Brak użytkowników" text="Dodaj pierwszego użytkownika i przypisz go do firmy." />
           ) : (
-            <div className="divide-y divide-slate-100">
+            <ul>
               {users.map((u) => (
-                <div key={u.id} className="py-3 space-y-2">
+                <li key={u.id} className="border-b border-slate-200 px-4 py-3 last:border-b-0 sm:px-5">
                   {editUserId === u.id ? (
                     /* Tryb edycji */
-                    <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                           <label className="label">Imię i nazwisko</label>
                           <input className="input" value={editUser.fullName} onChange={(e) => setEditUser({ ...editUser, fullName: e.target.value })} />
                         </div>
                         <div>
                           <label className="label">Nowe hasło (opcjonalne)</label>
-                          <input className="input" type="password" placeholder="Zostaw puste aby nie zmieniać" value={editUser.password || ''} onChange={(e) => setEditUser({ ...editUser, password: e.target.value })} />
+                          <input className="input" type="password" autoComplete="new-password" placeholder="Zostaw puste, aby nie zmieniać" value={editUser.password || ''} onChange={(e) => setEditUser({ ...editUser, password: e.target.value })} />
                         </div>
                         <div>
                           <label className="label">Rola</label>
@@ -378,45 +372,46 @@ export default function SuperAdminDashboard() {
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        <button onClick={() => saveEditUser(u.id)} disabled={savingUser} className="btn btn-primary text-sm">
-                          {savingUser && <Loader2 size={14} className="animate-spin" />} Zapisz
+                        <button onClick={() => saveEditUser(u.id)} disabled={savingUser} className="btn btn-primary">
+                          {savingUser && <Loader2 size={15} className="animate-spin" />} Zapisz
                         </button>
-                        <button onClick={() => setEditUserId(null)} className="btn btn-secondary text-sm"><X size={14} /> Anuluj</button>
+                        <button onClick={() => setEditUserId(null)} className="btn btn-secondary"><X size={15} /> Anuluj</button>
                       </div>
                     </div>
                   ) : (
                     /* Tryb podglądu */
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-semibold text-sm shrink-0">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-[#121212] bg-signal text-sm font-extrabold text-[#121212]" aria-hidden="true">
                         {(u.fullName || u.email).charAt(0).toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-medium text-sm truncate">{u.fullName || '—'}</p>
-                          <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${ROLE_COLOR[u.role]}`}>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-extrabold text-ink">{u.fullName || '—'}</p>
+                          <span className="badge badge-plain gap-1">
                             {ROLE_ICON[u.role]} {ROLE_LABEL[u.role]}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-500 truncate">{u.email}</p>
-                        <p className="text-xs text-slate-400">
-                          {u.companyName ? <span className="text-brand-600">🏢 {u.companyName}</span> : <span className="italic">bez firmy</span>}
+                        <p className="truncate text-xs text-slate-500">{u.email}</p>
+                        <p className="flex items-center gap-1 text-xs text-slate-500">
+                          <Building2 size={12} />
+                          {u.companyName ? <span className="font-bold text-slate-700">{u.companyName}</span> : <span className="italic">bez firmy</span>}
                         </p>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button onClick={() => startEditUser(u)} className="text-slate-400 hover:text-brand-600 p-1.5 rounded hover:bg-slate-100">
-                          <Pencil size={14} />
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button onClick={() => startEditUser(u)} className="btn btn-ghost btn-icon btn-sm" aria-label={`Edytuj ${u.email}`}>
+                          <Pencil size={15} />
                         </button>
-                        <button onClick={() => deleteUser(u)} className="text-red-400 hover:text-red-600 p-1.5 rounded hover:bg-red-50">
-                          <Trash2 size={14} />
+                        <button onClick={() => deleteUser(u)} className="btn btn-ghost btn-icon btn-sm hover:text-danger" aria-label={`Usuń ${u.email}`}>
+                          <Trash2 size={15} />
                         </button>
                       </div>
                     </div>
                   )}
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
       )}
     </div>
   );

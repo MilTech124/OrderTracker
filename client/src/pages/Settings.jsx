@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Settings as SettingsIcon, RotateCcw, Check, Truck, ChevronRight, MapPin, LocateFixed, Loader2, KeyRound, Copy, AlertTriangle } from 'lucide-react';
+import {
+  RotateCcw, Check, ChevronRight, MapPin, LocateFixed, Loader2, BookOpen, Lock, Satellite,
+} from 'lucide-react';
 import { useSettings } from '../context/SettingsContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useCompany } from '../context/CompanyContext.jsx';
 import { URGENCY_LABEL } from '../lib/urgency.js';
 import { api } from '../lib/api.js';
 import { geocodeAddress } from '../lib/geocode.js';
 import { COUNTRIES } from '../lib/countries.js';
 import MapPicker from '../components/Map/MapPicker.jsx';
+import PageHeader from '../components/ui/PageHeader.jsx';
+import { ThemeSegmented } from '../components/ui/ThemeToggle.jsx';
+import { PremiumBadge } from '../components/ui/Status.jsx';
+import Section from '../components/settings/Section.jsx';
+import ApiKeyCard from '../components/settings/ApiKeyCard.jsx';
+import PlanningSettings from '../components/settings/PlanningSettings.jsx';
 
 const COLOR_FIELDS = [
   { key: 'overdue', label: URGENCY_LABEL.overdue, hint: 'Data dostawy już minęła' },
@@ -20,22 +29,17 @@ const COLOR_FIELDS = [
 // Mała pinezka (jak na mapie) do podglądu koloru.
 function PinPreview({ color }) {
   return (
-    <span
-      className="inline-block w-4 h-4 shrink-0"
-      style={{
-        background: color,
-        borderRadius: '50% 50% 50% 0',
-        transform: 'rotate(-45deg)',
-        border: '2px solid white',
-        boxShadow: '0 1px 3px rgba(0,0,0,.4)',
-      }}
-    />
+    <svg width="22" height="30" viewBox="0 0 28 38" aria-hidden="true" className="shrink-0 drop-shadow">
+      <path d="M14 36C14 36 2 22.5 2 13.5a12 12 0 0 1 24 0C26 22.5 14 36 14 36Z" fill={color} stroke="#fff" strokeWidth="2.6" strokeLinejoin="round" />
+      <circle cx="14" cy="13.5" r="4.6" fill="#fff" fillOpacity="0.92" />
+    </svg>
   );
 }
 
 export default function Settings() {
   const { user } = useAuth();
   const { settings, updateSettings, resetSettings } = useSettings();
+  const { company, loading: companyLoading, patchCompany, planning, premium } = useCompany();
   const { urgency, colorMode } = settings;
   const [saved, setSaved] = useState(false);
   const canManageFleet = user?.role === 'admin' || user?.role === 'superadmin';
@@ -43,74 +47,16 @@ export default function Settings() {
   const [headquarters, setHeadquarters] = useState({
     name: 'Siedziba firmy', address: '', postalCode: '', city: '', country: 'pl', lat: null, lng: null,
   });
-  const [headquartersLoading, setHeadquartersLoading] = useState(false);
   const [headquartersSaving, setHeadquartersSaving] = useState(false);
   const [headquartersGeocoding, setHeadquartersGeocoding] = useState(false);
   const [headquartersError, setHeadquartersError] = useState('');
-  // Klucz API do integracji z aplikacjami zewnętrznymi.
-  const [hasApiKey, setHasApiKey] = useState(false);
-  const [apiKeyCreatedAt, setApiKeyCreatedAt] = useState(null);
-  const [newApiKey, setNewApiKey] = useState(''); // pokazany raz po wygenerowaniu
-  const [apiKeySaving, setApiKeySaving] = useState(false);
-  const [apiKeyCopied, setApiKeyCopied] = useState(false);
-  const [apiKeyError, setApiKeyError] = useState('');
+  const headquartersLoading = canManageHeadquarters && companyLoading && !company;
 
+  // Formularz siedziby wypełniamy danymi firmy, gdy tylko się wczytają (raz, bez nadpisywania edycji).
   useEffect(() => {
-    if (!canManageHeadquarters) return;
-    setHeadquartersLoading(true);
-    api.get('/companies/current')
-      .then((r) => {
-        if (r.data.headquarters) setHeadquarters(r.data.headquarters);
-        setHasApiKey(!!r.data.hasApiKey);
-        setApiKeyCreatedAt(r.data.apiKeyCreatedAt || null);
-      })
-      .catch((err) => setHeadquartersError(err.response?.data?.error || 'Nie udało się pobrać siedziby'))
-      .finally(() => setHeadquartersLoading(false));
-  }, [canManageHeadquarters]);
-
-  async function generateApiKey() {
-    if (hasApiKey && !window.confirm(
-      'Firma ma już klucz API. Wygenerowanie nowego unieważni stary — integracje korzystające ze starego klucza przestaną działać. Kontynuować?'
-    )) return;
-    setApiKeySaving(true);
-    setApiKeyError('');
-    try {
-      const { data } = await api.post('/companies/current/api-key');
-      setNewApiKey(data.apiKey);
-      setHasApiKey(true);
-      setApiKeyCreatedAt(data.apiKeyCreatedAt);
-    } catch (err) {
-      setApiKeyError(err.response?.data?.error || 'Nie udało się wygenerować klucza');
-    } finally {
-      setApiKeySaving(false);
-    }
-  }
-
-  async function revokeApiKey() {
-    if (!window.confirm('Cofnąć klucz API? Wszystkie integracje korzystające z tego klucza przestaną działać natychmiast.')) return;
-    setApiKeySaving(true);
-    setApiKeyError('');
-    try {
-      await api.delete('/companies/current/api-key');
-      setHasApiKey(false);
-      setApiKeyCreatedAt(null);
-      setNewApiKey('');
-    } catch (err) {
-      setApiKeyError(err.response?.data?.error || 'Nie udało się cofnąć klucza');
-    } finally {
-      setApiKeySaving(false);
-    }
-  }
-
-  async function copyApiKey() {
-    try {
-      await navigator.clipboard.writeText(newApiKey);
-      setApiKeyCopied(true);
-      setTimeout(() => setApiKeyCopied(false), 1500);
-    } catch {
-      // ignora — użytkownik może skopiować ręcznie
-    }
-  }
+    if (company?.headquarters) setHeadquarters(company.headquarters);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [company?.id]);
 
   function flashSaved() {
     setSaved(true);
@@ -159,6 +105,7 @@ export default function Settings() {
     try {
       const { data } = await api.put('/companies/current/headquarters', headquarters);
       setHeadquarters(data.headquarters);
+      patchCompany({ headquarters: data.headquarters });
       flashSaved();
     } catch (err) {
       setHeadquartersError(err.response?.data?.error || 'Nie udało się zapisać siedziby');
@@ -168,271 +115,289 @@ export default function Settings() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-3 md:p-6 space-y-4">
-      <div className="flex items-center gap-3">
-        <span className="grid place-items-center w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow shrink-0">
-          <SettingsIcon size={22} />
-        </span>
-        <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900">Ustawienia</h1>
-          <p className="text-sm text-slate-500">Kolory pinezek wg daty dostawy (zapis lokalny w tej przeglądarce)</p>
-        </div>
-        {saved && (
-          <span className="ml-auto inline-flex items-center gap-1 text-sm text-emerald-600">
-            <Check size={15} /> Zapisano
+    <div className="mx-auto max-w-3xl px-4 pb-10 pt-5 sm:px-6 lg:pt-7">
+      <PageHeader
+        title="Ustawienia"
+        subtitle="Wygląd i kolory pinezek zapisują się w tej przeglądarce; ustawienia firmy — na koncie firmy."
+        actions={
+          <span
+            role="status"
+            className={`inline-flex items-center gap-1.5 rounded-md bg-signal px-2.5 py-1.5 text-sm font-bold text-[#121212] transition-opacity ${saved ? 'opacity-100' : 'opacity-0'}`}
+            aria-hidden={!saved}
+          >
+            <Check size={16} strokeWidth={3} /> Zapisano
           </span>
-        )}
-      </div>
+        }
+      />
 
-      {/* Progi tygodni */}
-      <div className="card p-4 space-y-4">
-        <h2 className="font-semibold">Progi pilności</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="label">„Pilne" gdy do dostawy mniej niż (tygodnie)</label>
-            <input
-              type="number"
-              min="0"
-              className="input"
-              value={urgency.weeksUrgent}
-              onChange={(e) => setWeeks('weeksUrgent', e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="label">„Wkrótce" gdy mniej niż (tygodnie)</label>
-            <input
-              type="number"
-              min="1"
-              className="input"
-              value={urgency.weeksSoon}
-              onChange={(e) => setWeeks('weeksSoon', e.target.value)}
-            />
-          </div>
-        </div>
-        <p className="text-xs text-slate-500">
-          Czerwony (Pilne) gdy &lt; {urgency.weeksUrgent} tyg · Żółty (Wkrótce) {urgency.weeksUrgent}–{urgency.weeksSoon} tyg ·
-          Zielony (Później) &gt; {urgency.weeksSoon} tyg.
-        </p>
-      </div>
+      <div className="space-y-5">
+        <Section title="Wygląd" hint="Motyw aplikacji">
+          <ThemeSegmented />
+          <p className="text-xs text-slate-500">„Wg systemu” podąża za ustawieniem telefonu lub komputera.</p>
+        </Section>
 
-      {/* Kolory */}
-      <div className="card p-4 space-y-3">
-        <h2 className="font-semibold">Kolory</h2>
-        <div className="space-y-2">
-          {COLOR_FIELDS.map((f) => (
-            <div key={f.key} className="flex items-center gap-3">
-              <PinPreview color={urgency.colors[f.key]} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium">{f.label}</p>
-                <p className="text-xs text-slate-400">{f.hint}</p>
-              </div>
+        {/* Progi tygodni */}
+        <Section title="Progi pilności" hint="Kiedy dostawa jest pilna">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="st-urgent">„Pilne” gdy do dostawy mniej niż (tygodnie)</label>
               <input
-                type="color"
-                value={urgency.colors[f.key]}
-                onChange={(e) => setColor(f.key, e.target.value)}
-                className="w-10 h-9 rounded border border-slate-300 cursor-pointer p-0.5 bg-white"
-                aria-label={`Kolor: ${f.label}`}
+                id="st-urgent"
+                type="number"
+                min="0"
+                className="input"
+                value={urgency.weeksUrgent}
+                onChange={(e) => setWeeks('weeksUrgent', e.target.value)}
               />
             </div>
-          ))}
-        </div>
-      </div>
+            <div>
+              <label className="label" htmlFor="st-soon">„Wkrótce” gdy mniej niż (tygodnie)</label>
+              <input
+                id="st-soon"
+                type="number"
+                min="1"
+                className="input"
+                value={urgency.weeksSoon}
+                onChange={(e) => setWeeks('weeksSoon', e.target.value)}
+              />
+            </div>
+          </div>
+          <p className="text-xs text-slate-500">
+            Pilne gdy &lt; {urgency.weeksUrgent} tyg · Wkrótce {urgency.weeksUrgent}–{urgency.weeksSoon} tyg ·
+            Później &gt; {urgency.weeksSoon} tyg.
+          </p>
+        </Section>
 
-      {/* Domyślny tryb mapy */}
-      <div className="card p-4 space-y-3">
-        <h2 className="font-semibold">Domyślny tryb koloru na mapie</h2>
-        <div className="flex rounded-lg overflow-hidden border border-slate-200 max-w-xs">
-          {[
-            { id: 'urgency', label: 'Pilność (data dostawy)' },
-            { id: 'status', label: 'Status' },
-          ].map((m) => (
-            <button
-              key={m.id}
-              onClick={() => { updateSettings({ colorMode: m.id }); flashSaved(); }}
-              className={`flex-1 py-2 text-sm font-medium transition-colors ${
-                colorMode === m.id ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-slate-500">Na mapie zawsze możesz przełączyć tryb w prawym górnym rogu.</p>
-      </div>
-
-      {/* Zarządzanie firmą — tylko admin/superadmin */}
-      {canManageFleet && (
-        <div className="card p-4 space-y-3">
-          <h2 className="font-semibold">Zarządzanie firmą</h2>
-          {canManageHeadquarters && (
-            <div className="rounded-xl border border-slate-200 p-3 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="grid place-items-center w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 shrink-0">
-                  <MapPin size={17} />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-slate-800">Siedziba i początek tras</p>
-                  <p className="text-xs text-slate-500">Nowe trasy biura będą liczone od tego miejsca.</p>
+        {/* Kolory */}
+        <Section title="Kolory pinezek" hint="Ten sam kolor ma komórka dni na liście">
+          <ul className="divide-y divide-slate-200">
+            {COLOR_FIELDS.map((f) => (
+              <li key={f.key} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                <PinPreview color={urgency.colors[f.key]} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-ink">{f.label}</p>
+                  <p className="text-xs text-slate-500">{f.hint}</p>
                 </div>
-              </div>
+                <input
+                  type="color"
+                  value={urgency.colors[f.key]}
+                  onChange={(e) => setColor(f.key, e.target.value)}
+                  className="h-10 w-12 border border-slate-300 bg-surface"
+                  aria-label={`Kolor: ${f.label}`}
+                />
+              </li>
+            ))}
+          </ul>
+        </Section>
 
-              {headquartersLoading ? (
-                <div className="py-6 flex justify-center text-slate-400"><Loader2 className="animate-spin" size={20} /></div>
-              ) : (
-                <>
-                  <div className="grid sm:grid-cols-2 gap-2">
-                    <input className="input text-sm" placeholder="Nazwa, np. Magazyn główny"
+        {/* Domyślny tryb mapy */}
+        <Section title="Domyślny tryb koloru na mapie">
+          <div role="radiogroup" aria-label="Tryb koloru" className="grid max-w-sm grid-cols-2 gap-2">
+            {[
+              { id: 'urgency', label: 'Pilność (data dostawy)' },
+              { id: 'status', label: 'Status' },
+            ].map((m) => (
+              <button
+                key={m.id}
+                role="radio"
+                aria-checked={colorMode === m.id}
+                onClick={() => { updateSettings({ colorMode: m.id }); flashSaved(); }}
+                className={`min-h-[44px] rounded-lg border-2 px-3 text-sm font-bold transition-colors ${
+                  colorMode === m.id
+                    ? 'border-ink bg-signal text-[#121212]'
+                    : 'border-slate-200 bg-surface text-slate-600 hover:border-slate-400'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-slate-500">Na mapie zawsze możesz przełączyć tryb przyciskiem w rogu.</p>
+        </Section>
+
+        {/* Siedziba — tylko admin/superadmin */}
+        {canManageHeadquarters && (
+          <Section title="Siedziba i początek tras" hint="Nowe trasy biura liczone są od tego miejsca">
+            {headquartersLoading ? (
+              <div className="flex justify-center py-8 text-slate-400"><Loader2 className="animate-spin" size={22} /></div>
+            ) : (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="label" htmlFor="hq-name">Nazwa</label>
+                    <input
+                      id="hq-name" className="input" placeholder="np. Magazyn główny"
                       value={headquarters.name || ''}
-                      onChange={(e) => updateHeadquarters('name', e.target.value)} />
-                    <select className="input text-sm" value={headquarters.country || 'pl'}
-                      onChange={(e) => updateHeadquarters('country', e.target.value)}>
+                      onChange={(e) => updateHeadquarters('name', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="hq-country">Kraj</label>
+                    <select
+                      id="hq-country" className="input" value={headquarters.country || 'pl'}
+                      onChange={(e) => updateHeadquarters('country', e.target.value)}
+                    >
                       {COUNTRIES.map((country) => (
                         <option key={country.code} value={country.code}>{country.name}</option>
                       ))}
                     </select>
-                    <input className="input text-sm sm:col-span-2" placeholder="Ulica i numer"
-                      value={headquarters.address || ''}
-                      onChange={(e) => updateHeadquarters('address', e.target.value)} />
-                    <input className="input text-sm" placeholder="Kod pocztowy"
-                      value={headquarters.postalCode || ''}
-                      onChange={(e) => updateHeadquarters('postalCode', e.target.value)} />
-                    <input className="input text-sm" placeholder="Miasto"
-                      value={headquarters.city || ''}
-                      onChange={(e) => updateHeadquarters('city', e.target.value)} />
                   </div>
-                  <button type="button" onClick={locateHeadquarters}
-                    disabled={headquartersGeocoding || (!headquarters.address && !headquarters.city)}
-                    className="btn btn-secondary text-xs w-full justify-center">
-                    {headquartersGeocoding ? <Loader2 size={14} className="animate-spin" /> : <LocateFixed size={14} />}
-                    Znajdź adres na mapie
-                  </button>
-                  <MapPicker
-                    value={headquarters.lat != null && headquarters.lng != null
-                      ? { lat: headquarters.lat, lng: headquarters.lng }
-                      : null}
-                    onChange={({ lat, lng }) => setHeadquarters((prev) => ({ ...prev, lat, lng }))}
-                  />
-                  <p className="text-[11px] text-slate-500">
-                    Możesz kliknąć mapę, aby precyzyjnie ustawić bramę wyjazdową lub magazyn.
-                  </p>
-                  {headquartersError && (
-                    <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                      {headquartersError}
-                    </p>
-                  )}
-                  <button type="button" onClick={saveHeadquarters}
-                    disabled={headquartersSaving || headquarters.lat == null || headquarters.lng == null}
-                    className="btn btn-primary text-sm w-full justify-center">
-                    {headquartersSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                    Zapisz siedzibę
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-          {canManageHeadquarters && (
-            <div className="rounded-xl border border-slate-200 p-3 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="grid place-items-center w-9 h-9 rounded-xl bg-amber-50 text-amber-700 shrink-0">
-                  <KeyRound size={17} />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-slate-800">Klucz API — integracja</p>
-                  <p className="text-xs text-slate-500">
-                    Pozwala innym aplikacjom wysyłać zamówienia do Twojego konta.{' '}
-                    <Link to="/integracja" target="_blank" className="text-brand-600 underline">
-                      Instrukcja integracji
-                    </Link>
-                  </p>
-                </div>
-              </div>
-
-              {newApiKey ? (
-                <div className="space-y-2">
-                  <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                    <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-                    <span>
-                      Skopiuj klucz teraz — <b>nie będzie więcej pokazany</b>. Jeśli go zgubisz,
-                      trzeba będzie wygenerować nowy (stary przestanie działać).
-                    </span>
-                  </div>
-                  <div className="flex gap-2">
+                  <div className="sm:col-span-2">
+                    <label className="label" htmlFor="hq-address">Ulica i numer</label>
                     <input
-                      readOnly
-                      value={newApiKey}
-                      className="input text-xs font-mono flex-1"
-                      onFocus={(e) => e.target.select()}
+                      id="hq-address" className="input"
+                      value={headquarters.address || ''}
+                      onChange={(e) => updateHeadquarters('address', e.target.value)}
                     />
-                    <button type="button" onClick={copyApiKey} className="btn btn-secondary text-xs">
-                      {apiKeyCopied ? <Check size={14} /> : <Copy size={14} />}
-                      {apiKeyCopied ? 'Skopiowano' : 'Kopiuj'}
-                    </button>
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="hq-postal">Kod pocztowy</label>
+                    <input
+                      id="hq-postal" className="input"
+                      value={headquarters.postalCode || ''}
+                      onChange={(e) => updateHeadquarters('postalCode', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="label" htmlFor="hq-city">Miasto</label>
+                    <input
+                      id="hq-city" className="input"
+                      value={headquarters.city || ''}
+                      onChange={(e) => updateHeadquarters('city', e.target.value)}
+                    />
                   </div>
                 </div>
-              ) : (
-                <div className="text-xs text-slate-600">
-                  {hasApiKey ? (
-                    <p>
-                      ✅ Klucz aktywny
-                      {apiKeyCreatedAt ? ` (utworzony: ${new Date(apiKeyCreatedAt).toLocaleString('pl-PL')})` : ''}.
-                    </p>
-                  ) : (
-                    <p>Brak klucza. Wygeneruj, aby uruchomić integrację.</p>
-                  )}
-                </div>
-              )}
-
-              {apiKeyError && (
-                <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                  {apiKeyError}
-                </p>
-              )}
-
-              <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={generateApiKey}
-                  disabled={apiKeySaving}
-                  className="btn btn-primary text-xs flex-1 justify-center"
+                  onClick={locateHeadquarters}
+                  disabled={headquartersGeocoding || (!headquarters.address && !headquarters.city)}
+                  className="btn btn-secondary w-full"
                 >
-                  {apiKeySaving ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />}
-                  {hasApiKey ? 'Wygeneruj nowy klucz' : 'Wygeneruj klucz API'}
+                  {headquartersGeocoding ? <Loader2 size={16} className="animate-spin" /> : <LocateFixed size={16} />}
+                  Znajdź adres na mapie
                 </button>
-                {hasApiKey && !newApiKey && (
-                  <button
-                    type="button"
-                    onClick={revokeApiKey}
-                    disabled={apiKeySaving}
-                    className="btn btn-secondary text-xs"
-                  >
-                    Cofnij klucz
-                  </button>
+                <MapPicker
+                  value={headquarters.lat != null && headquarters.lng != null
+                    ? { lat: headquarters.lat, lng: headquarters.lng }
+                    : null}
+                  onChange={({ lat, lng }) => setHeadquarters((prev) => ({ ...prev, lat, lng }))}
+                />
+                <p className="flex items-start gap-1.5 text-xs text-slate-500">
+                  <MapPin size={14} className="mt-0.5 shrink-0" />
+                  Możesz kliknąć mapę, aby precyzyjnie ustawić bramę wyjazdową lub magazyn.
+                </p>
+                {headquartersError && (
+                  <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+                    {headquartersError}
+                  </p>
                 )}
-              </div>
-            </div>
-          )}
-          <Link
-            to="/admin/vehicles"
-            className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:border-brand-300 hover:bg-brand-50/40 transition-colors"
-          >
-            <span className="grid place-items-center w-9 h-9 rounded-xl bg-brand-50 text-brand-600 shrink-0">
-              <Truck size={17} />
-            </span>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-slate-800">Pojazdy</p>
-              <p className="text-xs text-slate-500">Zarządzaj flotą pojazdów firmy</p>
-            </div>
-            <ChevronRight size={16} className="text-slate-400 shrink-0" />
-          </Link>
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={saveHeadquarters}
+                  disabled={headquartersSaving || headquarters.lat == null || headquarters.lng == null}
+                  className="btn btn-primary w-full"
+                >
+                  {headquartersSaving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
+                  Zapisz siedzibę
+                </button>
+              </>
+            )}
+          </Section>
+        )}
 
-      <button
-        onClick={() => { resetSettings(); flashSaved(); }}
-        className="btn btn-secondary text-sm"
-      >
-        <RotateCcw size={15} /> Przywróć domyślne
-      </button>
+        {/* Planowanie tras — czas pobytu, godziny pracy, powrót */}
+        {canManageHeadquarters && (
+          <Section title="Planowanie tras" hint="Czas pobytu w punkcie i godziny pracy">
+            <PlanningSettings
+              planning={planning}
+              onSaved={(next) => { patchCompany({ planning: next }); flashSaved(); }}
+            />
+          </Section>
+        )}
+
+        {/* Klucz API zamówień */}
+        {canManageHeadquarters && (
+          <Section title="Klucz API: integracja" hint="Zamówienia z innych aplikacji">
+            <p className="text-sm text-slate-600">
+              Pozwala innym aplikacjom (sklep internetowy, ERP, formularz) wysyłać zamówienia do Twojego konta.
+            </p>
+            <ApiKeyCard
+              path="/companies/current/api-key"
+              label="klucz API"
+              hasKey={!!company?.hasApiKey}
+              createdAt={company?.apiKeyCreatedAt}
+              onChange={({ hasKey, createdAt }) => patchCompany({ hasApiKey: hasKey, apiKeyCreatedAt: createdAt })}
+            >
+              <Link
+                to="/integracja"
+                target="_blank"
+                className="flex items-center gap-3 rounded-lg border border-slate-200 p-3 transition-colors hover:border-ink"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-signal text-[#121212]">
+                  <BookOpen size={17} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold text-ink">Instrukcja integracji</span>
+                  <span className="block text-xs text-slate-500">Endpoint, pola zamówienia, przykłady kodu</span>
+                </span>
+                <ChevronRight size={17} className="shrink-0 text-slate-400" />
+              </Link>
+            </ApiKeyCard>
+          </Section>
+        )}
+
+        {/* Klucz GPS lokalizatorów w pojazdach — Premium */}
+        {canManageHeadquarters && (
+          <Section title="Lokalizatory GPS w pojazdach" hint="Klucz dla bramki lokalizatorów (np. Traccar)">
+            {premium ? (
+              <>
+                <p className="text-sm text-slate-600">
+                  Klucz pozwala lokalizatorowi zamontowanemu w aucie wysyłać pozycje do aplikacji. Wpisz też
+                  identyfikator lokalizatora (IMEI) w ustawieniach pojazdu — wtedy auto pojawi się na mapie floty.
+                </p>
+                <ApiKeyCard
+                  path="/companies/current/gps-key"
+                  label="klucz GPS"
+                  hasKey={!!company?.hasGpsKey}
+                  createdAt={company?.gpsApiKeyCreatedAt}
+                  onChange={({ hasKey, createdAt }) => patchCompany({ hasGpsKey: hasKey, gpsApiKeyCreatedAt: createdAt })}
+                >
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+                    <p className="font-bold text-ink">Adres wysyłki pozycji</p>
+                    <p className="mt-1 break-all font-mono">POST {window.location.origin}/api/integration/gps</p>
+                    <p className="break-all font-mono">POST {window.location.origin}/api/integration/gps/traccar</p>
+                    <p className="mt-1">Nagłówek: <span className="font-mono">X-Api-Key: &lt;klucz&gt;</span></p>
+                    <p className="mt-1">
+                      Wybór urządzenia, montaż i konfiguracja bramki: plik <b>INTEGRACJA_GPS_FLOTA.md</b> w repozytorium aplikacji.
+                    </p>
+                  </div>
+                </ApiKeyCard>
+              </>
+            ) : (
+              <div className="rounded-lg border border-slate-300 bg-signal-soft p-3.5">
+                <div className="flex items-center gap-2">
+                  <Satellite size={17} className="text-slate-500" />
+                  <span className="flex-1 text-sm font-extrabold text-ink">Lokalizatory w pojazdach</span>
+                  <PremiumBadge />
+                </div>
+                <div className="mt-2.5 flex items-start gap-2.5">
+                  <Lock size={15} className="mt-0.5 shrink-0 text-ink" />
+                  <p className="text-sm font-bold text-ink">
+                    Pozycje z lokalizatorów GPS i mapa floty są dostępne w planie Premium.
+                  </p>
+                </div>
+              </div>
+            )}
+          </Section>
+        )}
+
+        <button
+          onClick={() => { resetSettings(); flashSaved(); }}
+          className="btn btn-secondary"
+        >
+          <RotateCcw size={16} /> Przywróć domyślne kolory i progi
+        </button>
+      </div>
     </div>
   );
 }

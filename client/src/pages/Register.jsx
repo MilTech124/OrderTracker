@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import AuthLayout, { PasswordField } from '../components/Layout/AuthLayout.jsx';
 
 export default function Register() {
   const { user, signUp, loading } = useAuth();
@@ -32,63 +34,59 @@ export default function Register() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="card p-8 w-full max-w-md">
-        <h1 className="text-2xl font-bold mb-1">Rejestracja</h1>
-        <p className="text-sm text-slate-500 mb-6">Załóż konto użytkownika</p>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <label className="label">Imię i nazwisko</label>
-            <input
-              autoComplete="name"
-              value={form.fullName}
-              onChange={update('fullName')}
-              className="input"
-            />
-          </div>
-          <div>
-            <label className="label">Email</label>
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={form.email}
-              onChange={update('email')}
-              className="input"
-            />
-          </div>
-          <div>
-            <label className="label">Hasło (min. 6 znaków)</label>
-            <input
-              type="password"
-              minLength={6}
-              required
-              autoComplete="new-password"
-              value={form.password}
-              onChange={update('password')}
-              className="input"
-            />
-          </div>
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700">
-              {error}
-            </div>
-          )}
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn btn-primary w-full justify-center"
-          >
-            {loading ? 'Tworzenie konta...' : 'Zarejestruj'}
-          </button>
-        </form>
-        <p className="text-sm text-slate-600 mt-4 text-center">
+    <AuthLayout
+      title="Załóż konto"
+      subtitle="Konto użytkownika: dodawanie i śledzenie własnych zamówień."
+      footer={
+        <p>
           Masz już konto?{' '}
-          <Link to="/login" className="text-brand-600 hover:underline">
-            Zaloguj się
-          </Link>
+          <Link to="/login" className="link font-bold">Zaloguj się</Link>
         </p>
-      </div>
-    </div>
+      }
+    >
+      <form onSubmit={onSubmit} className="space-y-4">
+        <div>
+          <label className="label" htmlFor="reg-name">Imię i nazwisko</label>
+          <input
+            id="reg-name"
+            autoComplete="name"
+            value={form.fullName}
+            onChange={update('fullName')}
+            className="input"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="reg-email">Email</label>
+          <input
+            id="reg-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={form.email}
+            onChange={update('email')}
+            className="input"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="reg-password">Hasło (min. 6 znaków)</label>
+          <PasswordField
+            id="reg-password"
+            minLength={6}
+            autoComplete="new-password"
+            value={form.password}
+            onChange={update('password')}
+          />
+        </div>
+        {error && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700">
+            {error}
+          </div>
+        )}
+        <button type="submit" disabled={loading} className="btn btn-primary w-full min-h-[46px] text-[15px]">
+          {loading && <Loader2 size={17} className="animate-spin" />}
+          {loading ? 'Tworzenie konta…' : 'Zarejestruj'}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

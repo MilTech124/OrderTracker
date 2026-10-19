@@ -4,7 +4,10 @@ import axios from 'axios';
 const baseURL = import.meta.env.VITE_API_URL ||
   (import.meta.env.DEV ? 'http://localhost:4000/api' : '/api');
 
-export const driverApi = axios.create({ baseURL });
+export const driverApiBaseURL = baseURL;
+
+// Limit czasu żądania: zawieszone połączenie w tunelu nie może blokować wysyłki pozycji.
+export const driverApi = axios.create({ baseURL, timeout: 15_000 });
 
 driverApi.interceptors.request.use((config) => {
   const token = localStorage.getItem('driverToken');

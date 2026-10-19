@@ -1,4 +1,4 @@
-// Generuje placeholderowe ikony PWA (mapowa pinezka na tle marki #4f46e5).
+// Generuje ikony PWA: żółta tabliczka (#FFD500) z czarną linią trasy łamaną pod kątem prostym.
 // Czysty Node: własny encoder PNG + zlib. Uruchom: node scripts/generate-icons.js
 import zlib from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -10,8 +10,8 @@ const PUBLIC = join(__dirname, '..', 'public');
 mkdirSync(PUBLIC, { recursive: true });
 
 // --- kolory marki ---
-const BG = [79, 70, 229]; // #4f46e5
-const WHITE = [255, 255, 255];
+const BG = [255, 213, 0]; // #FFD500 — żółć sygnałowa
+const INK = [18, 18, 18]; // #121212
 
 // --- CRC32 (tablica) ---
 const crcTable = (() => {
@@ -59,44 +59,39 @@ function encodePNG(width, height, rgba) {
   ]);
 }
 
-// --- rysowanie pinezki (supersampling 3x dla wygładzenia) ---
+// --- rysowanie znaku (supersampling 3x dla wygładzenia) ---
 function drawIcon(size, scale = 1) {
   const SS = 3;
   const N = size * SS;
   const buf = Buffer.alloc(N * N * 4);
 
-  // geometria pinezki (w przestrzeni 0..1), przeskalowana współczynnikiem `scale`
-  const cx = 0.5, cy = 0.42, r = 0.24 * scale;
-  const apexY = 0.82;
-  const baseY = cy + r * 0.45;
-  const baseHalf = r * 0.62;
-  const holeR = r * 0.42;
+  // geometria w przestrzeni 0..1, skalowana wokół środka (maskable: mniejszy znak w bezpiecznej strefie)
+  const k = (v) => 0.5 + (v - 0.5) * scale;
+  const pts = [[0.27, 0.68], [0.50, 0.68], [0.50, 0.32], [0.71, 0.32]].map(([x, y]) => [k(x), k(y)]);
+  const half = 0.052 * scale; // połowa grubości linii
+  const sq = 0.085 * scale; // połowa boku kwadratu startu
+  const endR = 0.125 * scale;
+  const holeR = 0.045 * scale;
 
-  // wyśrodkowanie po przeskalowaniu (maskable: mniejszy, w bezpiecznej strefie)
-  const off = (1 - scale) * 0.0; // pin już wyśrodkowany w pionie wokół ~0.5
-
-  const inCircle = (x, y, ox, oy, rad) => {
-    const dx = x - ox, dy = y - oy;
-    return dx * dx + dy * dy <= rad * rad;
-  };
-  const inTriangle = (x, y) => {
-    if (y < cy || y > apexY) return false;
-    const t = (y - cy) / (apexY - cy); // 0 u góry, 1 w wierzchołku
-    const half = baseHalf * (1 - t);
-    return Math.abs(x - cx) <= half;
+  const distSeg = (x, y, [ax, ay], [bx, by]) => {
+    const dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
   };
 
   for (let py = 0; py < N; py++) {
     for (let px = 0; px < N; px++) {
       const x = px / N;
-      const y = py / N + off;
-      let color = BG;
-      const head = inCircle(x, y, cx, cy, r);
-      const tail = inTriangle(x, y);
-      if (head || tail) {
-        color = WHITE;
-        if (inCircle(x, y, cx, cy, holeR)) color = BG;
+      const y = py / N;
+      let ink = false;
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (distSeg(x, y, pts[i], pts[i + 1]) <= half) { ink = true; break; }
       }
+      if (!ink && Math.abs(x - pts[0][0]) <= sq && Math.abs(y - pts[0][1]) <= sq) ink = true;
+      const dEnd = Math.hypot(x - pts[3][0], y - pts[3][1]);
+      if (!ink && dEnd <= endR) ink = true;
+      if (ink && dEnd <= holeR) ink = false;
+      const color = ink ? INK : BG;
       const i = (py * N + px) * 4;
       buf[i] = color[0];
       buf[i + 1] = color[1];
@@ -130,7 +125,7 @@ function drawIcon(size, scale = 1) {
 const targets = [
   ['pwa-192x192.png', 192, 1],
   ['pwa-512x512.png', 512, 1],
-  ['maskable-512x512.png', 512, 0.7], // mniejszy pin = bezpieczna strefa
+  ['maskable-512x512.png', 512, 0.7], // mniejszy znak = bezpieczna strefa
   ['apple-touch-icon-180x180.png', 180, 1],
   ['favicon-32x32.png', 32, 1],
 ];

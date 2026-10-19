@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext.jsx';
-import Navbar from './components/Layout/Navbar.jsx';
+import { useDriverAuth } from './context/DriverAuthContext.jsx';
+import { TrackingProvider } from './context/TrackingContext.jsx';
+import AppShell from './components/Layout/AppShell.jsx';
 import ProtectedRoute from './components/Layout/ProtectedRoute.jsx';
 import DriverProtectedRoute from './components/Layout/DriverProtectedRoute.jsx';
 import Login from './pages/Login.jsx';
@@ -18,6 +20,7 @@ import DriverLogin from './pages/driver/DriverLogin.jsx';
 import DriverDashboard from './pages/driver/DriverDashboard.jsx';
 import DriverActiveRoute from './pages/driver/DriverActiveRoute.jsx';
 import IntegrationPage from './pages/IntegrationPage.jsx';
+import Landing from './pages/Landing.jsx';
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -29,39 +32,47 @@ function HomeRedirect() {
 
 export default function App() {
   const { user } = useAuth();
+  const { driver } = useDriverAuth();
   const location = useLocation();
   // Strony kierowcy renderują własny pełnoekranowy layout (bez adminowego Navbar).
   const isDriverArea = location.pathname.startsWith('/driver');
 
+  // Zainstalowana aplikacja otwiera się na „/” (start_url) — kierowca (zalogowany tylko w panelu
+  // kierowcy) ma trafić do swoich tras, a nie na logowanie dyspozytora.
+  if (!isDriverArea && !user && driver && location.pathname === '/') {
+    return <Navigate to="/driver" replace />;
+  }
+
   if (isDriverArea) {
+    // Śledzenie GPS żyje na poziomie całego obszaru kierowcy, więc przetrwa przejścia między stronami.
     return (
-      <Routes>
-        <Route path="/driver/login" element={<DriverLogin />} />
-        <Route
-          path="/driver"
-          element={
-            <DriverProtectedRoute>
-              <DriverDashboard />
-            </DriverProtectedRoute>
-          }
-        />
-        <Route
-          path="/driver/route/:id"
-          element={
-            <DriverProtectedRoute>
-              <DriverActiveRoute />
-            </DriverProtectedRoute>
-          }
-        />
-        <Route path="*" element={<Navigate to="/driver" replace />} />
-      </Routes>
+      <TrackingProvider>
+        <Routes>
+          <Route path="/driver/login" element={<DriverLogin />} />
+          <Route
+            path="/driver"
+            element={
+              <DriverProtectedRoute>
+                <DriverDashboard />
+              </DriverProtectedRoute>
+            }
+          />
+          <Route
+            path="/driver/route/:id"
+            element={
+              <DriverProtectedRoute>
+                <DriverActiveRoute />
+              </DriverProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/driver" replace />} />
+        </Routes>
+      </TrackingProvider>
     );
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <Navbar />
-      <main className="flex-1">
+    <AppShell>
         <Routes>
           {/* Publiczna strona z instrukcją integracji API — bez logowania */}
           <Route path="/integracja" element={<IntegrationPage />} />
@@ -69,13 +80,17 @@ export default function App() {
           <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
           <Route path="/register" element={user ? <Navigate to="/" replace /> : <Register />} />
 
-          {/* Strona główna — przekierowanie wg roli */}
+          {/* Strona główna: niezalogowani widzą stronę produktu, zalogowani trafiają do panelu wg roli */}
           <Route
             path="/"
             element={
-              <ProtectedRoute>
-                <HomeRedirect />
-              </ProtectedRoute>
+              user ? (
+                <ProtectedRoute>
+                  <HomeRedirect />
+                </ProtectedRoute>
+              ) : (
+                <Landing />
+              )
             }
           />
 
@@ -151,7 +166,6 @@ export default function App() {
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </main>
-    </div>
+    </AppShell>
   );
 }

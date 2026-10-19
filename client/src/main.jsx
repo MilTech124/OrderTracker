@@ -5,18 +5,24 @@ import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { DriverAuthProvider } from './context/DriverAuthContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
+import { CompanyProvider } from './context/CompanyContext.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
 import './styles/index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <DriverAuthProvider>
-          <SettingsProvider>
-            <App />
-          </SettingsProvider>
-        </DriverAuthProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <DriverAuthProvider>
+            <SettingsProvider>
+              <CompanyProvider>
+                <App />
+              </CompanyProvider>
+            </SettingsProvider>
+          </DriverAuthProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   </React.StrictMode>
 );

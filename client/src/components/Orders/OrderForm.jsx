@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Loader2, CheckCircle, XCircle, MapPin, RefreshCw, Map } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, MapPin, RefreshCw, Map as MapIcon, Pin, TriangleAlert } from 'lucide-react';
 import { api } from '../../lib/api.js';
 import { geocodeAddress } from '../../lib/geocode.js';
 import { STATUS_LABEL, STATUS_LIST } from '../../lib/statusColors.js';
@@ -14,6 +14,18 @@ const initGeo = (order) => {
   }
   return { status: 'idle', coords: null, note: '' };
 };
+
+function Section({ title, hint, children }) {
+  return (
+    <fieldset className="space-y-3.5 border-0 p-0">
+      <legend className="mb-3 flex w-full items-baseline justify-between gap-3 border-b-2 border-ink pb-1.5">
+        <span className="text-[15px] font-extrabold text-ink">{title}</span>
+        {hint && <span className="text-xs text-slate-500">{hint}</span>}
+      </legend>
+      {children}
+    </fieldset>
+  );
+}
 
 export default function OrderForm({ initial, onSaved, onCancel }) {
   const isEdit = Boolean(initial?.id);
@@ -95,22 +107,27 @@ export default function OrderForm({ initial, onSaved, onCancel }) {
     // jeśli failed → zatrzymaj i pokaż opcje użytkownikowi (nie zapisuj)
   }
 
+  // Zmiana adresu unieważnia wcześniejsze sprawdzenie pinezki
+  const resetGeo = () => {
+    if (geo.status !== 'idle') setGeo({ status: 'idle', coords: geo.coords, note: '' });
+  };
+
   // ── Pasek statusu geokodowania ────────────────────────────────────────────
-  function GeoStatus() {
+  function renderGeoStatus() {
     if (geo.status === 'idle') return null;
 
     if (geo.status === 'checking') {
       return (
-        <div className="flex items-center gap-2 text-sm text-slate-500 p-2 bg-slate-50 rounded-md">
-          <Loader2 size={15} className="animate-spin" /> Wyszukuję adres…
+        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-surface p-2.5 text-sm text-slate-600">
+          <Loader2 size={16} className="animate-spin" /> Wyszukuję adres…
         </div>
       );
     }
 
     if (geo.status === 'found') {
       return (
-        <div className="flex items-start gap-2 text-sm text-green-700 p-2 bg-green-50 rounded-md border border-green-200">
-          <CheckCircle size={15} className="mt-0.5 shrink-0" />
+        <div className="flex items-start gap-2 rounded-lg border border-green-200 bg-green-50 p-2.5 text-sm text-green-700">
+          <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
           <span className="line-clamp-2">{geo.note}</span>
         </div>
       );
@@ -118,8 +135,8 @@ export default function OrderForm({ initial, onSaved, onCancel }) {
 
     if (geo.status === 'manual') {
       return (
-        <div className="flex items-center gap-2 text-sm text-blue-700 p-2 bg-blue-50 rounded-md border border-blue-200">
-          <MapPin size={15} className="shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2.5 text-sm text-blue-700">
+          <Pin size={16} className="shrink-0" />
           Pinezka ustawiona ręcznie ({geo.coords.lat.toFixed(5)}, {geo.coords.lng.toFixed(5)})
         </div>
       );
@@ -127,8 +144,8 @@ export default function OrderForm({ initial, onSaved, onCancel }) {
 
     if (geo.status === 'skipped') {
       return (
-        <div className="flex items-center gap-2 text-sm text-slate-500 p-2 bg-slate-50 rounded-md border border-slate-200">
-          <MapPin size={15} className="shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-surface p-2.5 text-sm text-slate-600">
+          <MapPin size={16} className="shrink-0" />
           Zapisane bez pinezki na mapie
         </div>
       );
@@ -136,53 +153,39 @@ export default function OrderForm({ initial, onSaved, onCancel }) {
 
     if (geo.status === 'failed') {
       return (
-        <div className="space-y-2">
-          <div className="flex items-start gap-2 text-sm text-red-700 p-3 bg-red-50 rounded-md border border-red-200">
-            <XCircle size={15} className="mt-0.5 shrink-0" />
+        <div className="space-y-3">
+          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <XCircle size={16} className="mt-0.5 shrink-0" />
             <div>
-              <p className="font-medium">Nie znaleziono adresu</p>
-              <p className="text-xs text-red-600 mt-0.5">{geo.note}</p>
+              <p className="font-bold">Nie znaleziono adresu</p>
+              <p className="mt-0.5 text-xs">{geo.note}</p>
             </div>
           </div>
 
-          <p className="text-xs text-slate-600 font-medium">Co chcesz zrobić?</p>
+          <p className="text-xs font-bold text-slate-600">Co chcesz zrobić?</p>
 
           <div className="flex flex-wrap gap-2">
-            {/* Opcja 1: Popraw adres i spróbuj ponownie */}
-            <button
-              type="button"
-              onClick={handleCheckAddress}
-              className="btn btn-secondary text-sm"
-            >
+            <button type="button" onClick={handleCheckAddress} className="btn btn-secondary btn-sm">
               <RefreshCw size={14} /> Spróbuj ponownie
             </button>
-
-            {/* Opcja 2: Kliknij na mapie */}
-            <button
-              type="button"
-              onClick={() => setShowMap((v) => !v)}
-              className="btn btn-secondary text-sm"
-            >
-              <Map size={14} /> {showMap ? 'Ukryj mapę' : 'Wskaż na mapie'}
+            <button type="button" onClick={() => setShowMap((v) => !v)} className="btn btn-secondary btn-sm">
+              <MapIcon size={14} /> {showMap ? 'Ukryj mapę' : 'Wskaż na mapie'}
             </button>
-
-            {/* Opcja 3: Zapisz bez pinezki */}
             <button
               type="button"
               onClick={() => {
                 setGeo({ status: 'skipped', coords: null, note: '' });
                 setShowMap(false);
               }}
-              className="btn btn-secondary text-sm text-slate-500"
+              className="btn btn-ghost btn-sm"
             >
               Zapisz bez pinezki
             </button>
           </div>
 
-          {/* Mini mapa do ręcznego ustawienia */}
           {showMap && (
-            <div className="space-y-1">
-              <p className="text-xs text-slate-500">Kliknij na mapie żeby ustawić pinezkę:</p>
+            <div className="space-y-1.5">
+              <p className="text-xs text-slate-500">Kliknij na mapie, żeby ustawić pinezkę:</p>
               <MapPicker
                 value={geo.coords}
                 onChange={(coords) => {
@@ -200,162 +203,164 @@ export default function OrderForm({ initial, onSaved, onCancel }) {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="card p-6 space-y-4">
-      <h2 className="text-xl font-bold">{isEdit ? 'Edytuj zamówienie' : 'Nowe zamówienie'}</h2>
-
-      <div>
-        <label className="label">Tytuł *</label>
-        <input className="input" {...register('title', { required: 'Wymagane' })} />
-        {errors.title && <p className="text-xs text-red-600 mt-1">{errors.title.message}</p>}
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="label">Imię</label>
-          <input className="input" {...register('firstName')} />
-        </div>
-        <div>
-          <label className="label">Nazwisko</label>
-          <input className="input" {...register('lastName')} />
-        </div>
-      </div>
-
-      <div>
-        <label className="label">Telefon</label>
-        <input
-          type="tel"
-          className="input"
-          placeholder="+48 000 000 000"
-          {...register('phone')}
-        />
-      </div>
-
-      {/* Adres – oznaczony jako wpływający na geokodowanie */}
-      <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
-        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-1">
-          <MapPin size={12} /> Adres dostawy
-        </p>
-
-        <div>
-          <label className="label">Kraj</label>
-          <select
-            className="input"
-            {...register('country')}
-            onChange={(e) => {
-              // ręczne ustawienie aby zresetować geo (register już aktualizuje wartość)
-              register('country').onChange(e);
-              if (geo.status !== 'idle') setGeo({ status: 'idle', coords: geo.coords, note: '' });
-            }}
-          >
-            {COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>{c.name}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-full flex-col">
+      <div className="flex-1 space-y-7 p-5">
+        <Section title="Zamówienie">
           <div>
-            <label className="label">Kod pocztowy</label>
+            <label className="label" htmlFor="of-title">Tytuł *</label>
             <input
+              id="of-title"
               className="input"
-              {...register('postalCode')}
-              onChange={() => {
-                if (geo.status !== 'idle') setGeo({ status: 'idle', coords: geo.coords, note: '' });
-              }}
+              placeholder="np. Zamówienie 2024/118"
+              aria-invalid={!!errors.title}
+              {...register('title', { required: 'Wymagane' })}
+            />
+            {errors.title && <p className="mt-1 text-xs font-bold text-red-600">{errors.title.message}</p>}
+          </div>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="of-date">Data dostawy</label>
+              <input id="of-date" type="date" className="input" {...register('deliveryDate')} />
+            </div>
+            <div>
+              <label className="label" htmlFor="of-status">Status</label>
+              <select id="of-status" className="input" {...register('status')}>
+                {STATUS_LIST.map((s) => (
+                  <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+                ))}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="of-amount">Kwota (PLN)</label>
+              <input
+                id="of-amount"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                className="input"
+                placeholder="np. 250.00"
+                {...register('amount', { valueAsNumber: true })}
+              />
+            </div>
+          </div>
+        </Section>
+
+        <Section title="Klient">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="of-first">Imię</label>
+              <input id="of-first" className="input" autoComplete="off" {...register('firstName')} />
+            </div>
+            <div>
+              <label className="label" htmlFor="of-last">Nazwisko</label>
+              <input id="of-last" className="input" autoComplete="off" {...register('lastName')} />
+            </div>
+          </div>
+          <div>
+            <label className="label" htmlFor="of-phone">Telefon</label>
+            <input
+              id="of-phone"
+              type="tel"
+              className="input"
+              placeholder="+48 000 000 000"
+              {...register('phone')}
             />
           </div>
-          <div className="sm:col-span-2">
-            <label className="label">Miasto</label>
-            <input
+        </Section>
+
+        <Section title="Adres dostawy" hint="wpływa na pinezkę na mapie">
+          <div>
+            <label className="label" htmlFor="of-country">Kraj</label>
+            <select
+              id="of-country"
               className="input"
-              {...register('city')}
-              onChange={() => {
-                if (geo.status !== 'idle') setGeo({ status: 'idle', coords: geo.coords, note: '' });
-              }}
-            />
+              {...register('country', { onChange: resetGeo })}
+            >
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>{c.name}</option>
+              ))}
+            </select>
           </div>
-        </div>
 
-        <div>
-          <label className="label">Ulica i numer</label>
-          <input
-            className="input"
-            {...register('address')}
-            onChange={() => {
-              if (geo.status !== 'idle') setGeo({ status: 'idle', coords: geo.coords, note: '' });
-            }}
-          />
-        </div>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="of-postal">Kod pocztowy</label>
+              <input id="of-postal" className="input" {...register('postalCode', { onChange: resetGeo })} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label" htmlFor="of-city">Miasto</label>
+              <input id="of-city" className="input" {...register('city', { onChange: resetGeo })} />
+            </div>
+          </div>
 
-        {/* Przycisk sprawdzenia adresu */}
-        <button
-          type="button"
-          onClick={handleCheckAddress}
-          disabled={geo.status === 'checking'}
-          className="btn btn-secondary text-sm w-full justify-center"
-        >
-          {geo.status === 'checking'
-            ? <><Loader2 size={14} className="animate-spin" /> Szukam…</>
-            : <><MapPin size={14} /> Sprawdź adres na mapie</>}
-        </button>
+          <div>
+            <label className="label" htmlFor="of-address">Ulica i numer</label>
+            <input id="of-address" className="input" {...register('address', { onChange: resetGeo })} />
+          </div>
 
-        <GeoStatus />
-      </div>
+          <button
+            type="button"
+            onClick={handleCheckAddress}
+            disabled={geo.status === 'checking'}
+            className="btn btn-secondary w-full"
+          >
+            {geo.status === 'checking'
+              ? <><Loader2 size={16} className="animate-spin" /> Szukam…</>
+              : <><MapPin size={16} /> Sprawdź adres na mapie</>}
+          </button>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className="label">Data dostawy</label>
-          <input type="date" className="input" {...register('deliveryDate')} />
-        </div>
-        <div>
-          <label className="label">Status</label>
-          <select className="input" {...register('status')}>
-            {STATUS_LIST.map((s) => (
-              <option key={s} value={s}>{STATUS_LABEL[s]}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label">Kwota (PLN)</label>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            className="input"
-            placeholder="np. 250.00"
-            {...register('amount', { valueAsNumber: true })}
-          />
-        </div>
-      </div>
+          {renderGeoStatus()}
+        </Section>
 
-      <div>
-        <label className="label">Szczegóły zamówienia</label>
-        <textarea className="input min-h-[90px]" {...register('details')} />
-      </div>
+        <Section title="Szczegóły">
+          <div>
+            <label className="label" htmlFor="of-details">Uwagi do zamówienia</label>
+            <textarea id="of-details" className="input" placeholder="np. piętro, kod do domofonu, godziny dostawy" {...register('details')} />
+          </div>
+          <div>
+            <label className="label" htmlFor="of-service">Czas na miejscu (min)</label>
+            <input
+              id="of-service"
+              type="number"
+              min="0"
+              max="600"
+              step="5"
+              inputMode="numeric"
+              className="input"
+              placeholder="domyślny czas z Ustawień"
+              {...register('serviceMinutes', { valueAsNumber: true })}
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Zostaw puste, aby użyć domyślnego czasu pobytu z Ustawień. Wpisz więcej, gdy zamówienie wymaga np. montażu.
+            </p>
+          </div>
+        </Section>
 
-      {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700">{error}</div>
-      )}
-
-      {/* Info jeśli próbuje zapisać przy failed */}
-      {geo.status === 'failed' && (
-        <p className="text-xs text-amber-600 font-medium">
-          ⚠️ Wybierz jedną z opcji powyżej przed zapisaniem.
-        </p>
-      )}
-
-      <div className="flex gap-2 justify-end">
-        {onCancel && (
-          <button type="button" onClick={onCancel} className="btn btn-secondary">Anuluj</button>
+        {error && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
         )}
-        <button
-          type="submit"
-          disabled={submitting || geo.status === 'checking' || geo.status === 'failed'}
-          className="btn btn-primary"
-        >
-          {submitting && <Loader2 size={16} className="animate-spin" />}
-          {isEdit ? 'Zapisz zmiany' : 'Dodaj zamówienie'}
-        </button>
+      </div>
+
+      <div className="sticky bottom-0 z-[1] border-t border-slate-200 bg-slate-50 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+        {geo.status === 'failed' && (
+          <p className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-amber-700">
+            <TriangleAlert size={14} /> Wybierz jedną z opcji przy adresie, zanim zapiszesz.
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          {onCancel && (
+            <button type="button" onClick={onCancel} className="btn btn-secondary">Anuluj</button>
+          )}
+          <button
+            type="submit"
+            disabled={submitting || geo.status === 'checking' || geo.status === 'failed'}
+            className="btn btn-primary"
+          >
+            {submitting && <Loader2 size={16} className="animate-spin" />}
+            {isEdit ? 'Zapisz zmiany' : 'Dodaj zamówienie'}
+          </button>
+        </div>
       </div>
     </form>
   );

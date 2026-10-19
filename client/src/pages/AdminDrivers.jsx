@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import { UserRound, Plus, Pencil, Trash2, X, Loader2, Phone, Mail, KeyRound } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Loader2, Phone, Mail, CreditCard, Truck } from 'lucide-react';
 import { api } from '../lib/api.js';
+import PageHeader from '../components/ui/PageHeader.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
+import Plate from '../components/ui/Plate.jsx';
+import { EmptyDriversArt } from '../components/ui/Illustrations.jsx';
 
 const EMPTY_FORM = {
   fullName: '',
@@ -116,148 +120,190 @@ export default function AdminDrivers() {
     }
   }
 
+  const vehicleById = Object.fromEntries(vehicles.map((v) => [v.id, v]));
+
   return (
-    <div className="max-w-5xl mx-auto p-4 space-y-4">
-      {/* Nagłówek */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <span className="grid place-items-center w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
-            <UserRound size={20} />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold leading-tight">Kierowcy</h1>
-            <p className="text-sm text-slate-500">
-              Konta kierowców — logują się w panelu pod <code className="text-xs">/driver/login</code>
-            </p>
-          </div>
-        </div>
-        <button onClick={openAdd} className="btn btn-primary">
-          <Plus size={16} /> Dodaj kierowcę
-        </button>
-      </div>
+    <div className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-6 lg:pt-7">
+      <PageHeader
+        title="Kierowcy"
+        subtitle={
+          <>
+            Konta kierowców. Logują się w panelu pod <code className="inline-code">/driver/login</code>
+          </>
+        }
+        actions={
+          <button onClick={openAdd} className="btn btn-primary">
+            <Plus size={17} strokeWidth={2.6} /> Dodaj kierowcę
+          </button>
+        }
+      />
 
       {error && !showForm && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>
+        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">
+          {error}
+        </div>
       )}
 
       {/* Formularz dodawania/edycji */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="card p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-slate-900">{editingId ? 'Edytuj kierowcę' : 'Nowy kierowca'}</h2>
-            <button type="button" onClick={closeForm} className="btn btn-ghost p-1.5 text-slate-400">
-              <X size={16} />
+        <form onSubmit={handleSubmit} className="card mb-5 overflow-hidden">
+          <div className="flex items-center justify-between bg-ink px-4 py-3 text-surface">
+            <h2 className="font-extrabold">{editingId ? 'Edytuj kierowcę' : 'Nowy kierowca'}</h2>
+            <button type="button" onClick={closeForm} className="grid h-8 w-8 place-items-center rounded-md hover:bg-surface/15" aria-label="Zamknij formularz">
+              <X size={17} />
             </button>
           </div>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label className="label">Imię i nazwisko *</label>
-              <input className="input" value={form.fullName} autoFocus
-                placeholder="np. Jan Kowalski"
-                onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))} />
+          <div className="space-y-4 p-4 sm:p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="dr-name">Imię i nazwisko *</label>
+                <input
+                  id="dr-name" className="input" value={form.fullName} autoFocus
+                  placeholder="np. Jan Kowalski"
+                  onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="dr-email">Email (login) *</label>
+                <input
+                  id="dr-email" type="email" className="input" value={form.email}
+                  placeholder="jan.kowalski@firma.pl"
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="dr-pass">
+                  Hasło {editingId ? '(puste = bez zmiany)' : '* (min. 6 znaków)'}
+                </label>
+                <input
+                  id="dr-pass" type="text" className="input" value={form.password}
+                  placeholder={editingId ? '••••••' : 'min. 6 znaków'}
+                  autoComplete="new-password"
+                  onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="dr-phone">Telefon</label>
+                <input
+                  id="dr-phone" className="input" value={form.phone}
+                  placeholder="np. +48 600 100 200"
+                  onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="dr-license">Nr prawa jazdy</label>
+                <input
+                  id="dr-license" className="input" value={form.licenseNumber}
+                  placeholder="np. 1234/2020/5678"
+                  onChange={(e) => setForm((f) => ({ ...f, licenseNumber: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="dr-vehicle">Domyślny pojazd</label>
+                <select
+                  id="dr-vehicle" className="input" value={form.defaultVehicleId}
+                  onChange={(e) => setForm((f) => ({ ...f, defaultVehicleId: e.target.value }))}
+                >
+                  <option value="">— brak —</option>
+                  {vehicles.map((v) => (
+                    <option key={v.id} value={v.id}>{v.name} ({v.plate})</option>
+                  ))}
+                </select>
+              </div>
             </div>
-            <div>
-              <label className="label">Email (login) *</label>
-              <input type="email" className="input" value={form.email}
-                placeholder="jan.kowalski@firma.pl"
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+            <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm font-bold text-ink">
+              <input
+                type="checkbox" checked={form.active}
+                onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))}
+              />
+              Konto aktywne
+            </label>
+            {error && <p role="alert" className="text-sm font-semibold text-red-600">{error}</p>}
+            <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+              <button type="button" onClick={closeForm} className="btn btn-secondary">Anuluj</button>
+              <button type="submit" disabled={saving} className="btn btn-primary">
+                {saving && <Loader2 size={16} className="animate-spin" />}
+                {editingId ? 'Zapisz zmiany' : 'Dodaj kierowcę'}
+              </button>
             </div>
-            <div>
-              <label className="label">
-                Hasło {editingId ? '(puste = bez zmiany)' : '* (min. 6 znaków)'}
-              </label>
-              <input type="text" className="input" value={form.password}
-                placeholder={editingId ? '••••••' : 'min. 6 znaków'}
-                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
-            </div>
-            <div>
-              <label className="label">Telefon</label>
-              <input className="input" value={form.phone}
-                placeholder="np. +48 600 100 200"
-                onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
-            </div>
-            <div>
-              <label className="label">Nr prawa jazdy</label>
-              <input className="input" value={form.licenseNumber}
-                placeholder="np. 1234/2020/5678"
-                onChange={(e) => setForm((f) => ({ ...f, licenseNumber: e.target.value }))} />
-            </div>
-            <div>
-              <label className="label">Domyślny pojazd</label>
-              <select className="input" value={form.defaultVehicleId}
-                onChange={(e) => setForm((f) => ({ ...f, defaultVehicleId: e.target.value }))}>
-                <option value="">— brak —</option>
-                {vehicles.map((v) => (
-                  <option key={v.id} value={v.id}>{v.name} ({v.plate})</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={form.active}
-              onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
-            Konto aktywne
-          </label>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={closeForm} className="btn btn-secondary">Anuluj</button>
-            <button type="submit" disabled={saving} className="btn btn-primary">
-              {saving && <Loader2 size={15} className="animate-spin" />}
-              {editingId ? 'Zapisz zmiany' : 'Dodaj kierowcę'}
-            </button>
           </div>
         </form>
       )}
 
       {/* Lista kierowców */}
       {loading ? (
-        <p className="text-sm text-slate-500 py-8 text-center">Ładowanie…</p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map((i) => <div key={i} className="skeleton h-36" />)}
+        </div>
       ) : drivers.length === 0 ? (
-        <div className="card p-10 text-center">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-brand-50 text-brand-400 flex items-center justify-center mb-3">
-            <UserRound size={24} />
-          </div>
-          <p className="font-semibold text-slate-700">Brak kierowców</p>
-          <p className="text-sm text-slate-500 mt-1">
-            Dodaj kierowcę, aby przypisywać go do tras i śledzić GPS.
-          </p>
+        <div className="card">
+          <EmptyState
+            art={EmptyDriversArt}
+            title="Brak kierowców"
+            text="Dodaj kierowcę, aby przypisywać go do tras i śledzić jego pozycję GPS."
+            action={
+              <button onClick={openAdd} className="btn btn-primary">
+                <Plus size={17} strokeWidth={2.6} /> Dodaj kierowcę
+              </button>
+            }
+          />
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {drivers.map((d) => (
-            <div key={d.id} className="card p-4 flex flex-col gap-2 hover:shadow-lg transition-shadow">
-              <div className="flex items-start gap-3">
-                <span className={`grid place-items-center w-9 h-9 rounded-xl shrink-0 ${d.active === false ? 'bg-slate-100 text-slate-400' : 'bg-brand-50 text-brand-600'}`}>
-                  <UserRound size={17} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold text-slate-900 truncate">{d.fullName}</p>
-                  {d.active === false && (
-                    <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-600">
-                      nieaktywny
-                    </span>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {drivers.map((d) => {
+            const inactive = d.active === false;
+            const vehicle = vehicleById[d.defaultVehicleId];
+            return (
+              <article key={d.id} className={`card card-hover flex flex-col gap-3 p-4 ${inactive ? 'opacity-70' : ''}`}>
+                <div className="flex items-start gap-3">
+                  <span
+                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-[#121212] text-lg font-extrabold ${
+                      inactive ? 'bg-slate-200 text-slate-500' : 'bg-signal text-[#121212]'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {(d.fullName || '?').charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-base font-extrabold text-ink">{d.fullName}</p>
+                    {inactive ? (
+                      <span className="stamp stamp-void mt-1">Nieaktywny</span>
+                    ) : (
+                      <p className="text-xs font-bold text-slate-500">Aktywny</p>
+                    )}
+                  </div>
+                  <div className="-mr-1.5 flex shrink-0">
+                    <button onClick={() => openEdit(d)} title="Edytuj" aria-label={`Edytuj kierowcę ${d.fullName}`} className="btn btn-ghost btn-icon btn-sm">
+                      <Pencil size={16} />
+                    </button>
+                    <button onClick={() => handleDelete(d)} title="Usuń" aria-label={`Usuń kierowcę ${d.fullName}`} className="btn btn-ghost btn-icon btn-sm hover:text-danger">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+                <dl className="space-y-1.5 text-[13px] text-slate-600">
+                  <div className="flex items-center gap-2"><Mail size={14} className="shrink-0 text-slate-400" /><dd className="truncate">{d.email}</dd></div>
+                  {d.phone && (
+                    <div className="flex items-center gap-2">
+                      <Phone size={14} className="shrink-0 text-slate-400" />
+                      <dd><a href={`tel:${d.phone.replace(/\s/g, '')}`} className="link font-bold tabular-nums">{d.phone}</a></dd>
+                    </div>
                   )}
-                </div>
-                <div className="flex gap-1 shrink-0">
-                  <button onClick={() => openEdit(d)} title="Edytuj"
-                    className="btn btn-ghost p-1.5 text-slate-400 hover:text-brand-600">
-                    <Pencil size={15} />
-                  </button>
-                  <button onClick={() => handleDelete(d)} title="Usuń"
-                    className="btn btn-ghost p-1.5 text-slate-400 hover:text-red-600">
-                    <Trash2 size={15} />
-                  </button>
-                </div>
-              </div>
-              <div className="text-xs text-slate-500 space-y-0.5 pl-12">
-                <p className="inline-flex items-center gap-1 truncate"><Mail size={11} /> {d.email}</p>
-                {d.phone && <p className="inline-flex items-center gap-1"><Phone size={11} /> {d.phone}</p>}
-                {d.licenseNumber && (
-                  <p className="inline-flex items-center gap-1"><KeyRound size={11} /> {d.licenseNumber}</p>
-                )}
-              </div>
-            </div>
-          ))}
+                  {d.licenseNumber && (
+                    <div className="flex items-center gap-2"><CreditCard size={14} className="shrink-0 text-slate-400" /><dd className="tabular-nums">{d.licenseNumber}</dd></div>
+                  )}
+                  {vehicle && (
+                    <div className="flex items-center gap-2">
+                      <Truck size={14} className="shrink-0 text-slate-400" />
+                      <dd className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="truncate">{vehicle.name}</span> <Plate value={vehicle.plate} />
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

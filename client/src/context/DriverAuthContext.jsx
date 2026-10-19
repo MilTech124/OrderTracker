@@ -29,16 +29,19 @@ export function DriverAuthProvider({ children }) {
   });
   const [loading, setLoading] = useState(false);
 
-  // Po odświeżeniu strony dociągnij pełny profil kierowcy (fullName itd.)
+  // Po odświeżeniu strony dociągnij pełny profil kierowcy (fullName, ŚWIEŻY plan firmy itd.)
   useEffect(() => {
     const token = localStorage.getItem('driverToken');
     if (token && driver) {
       driverApi
         .get('/driver-auth/me')
         .then((r) => setDriver(r.data.driver))
-        .catch(() => {
-          localStorage.removeItem('driverToken');
-          setDriver(null);
+        .catch((err) => {
+          // Brak sieci nie wylogowuje (kierowca może jechać bez zasięgu); wylogowuje 401.
+          if (err.response?.status === 401) {
+            localStorage.removeItem('driverToken');
+            setDriver(null);
+          }
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,8 +66,15 @@ export function DriverAuthProvider({ children }) {
     setDriver(null);
   }
 
+  // Potwierdzenie informacji o śledzeniu lokalizacji (jednorazowo, zapis na koncie kierowcy).
+  async function ackTrackingNotice() {
+    const { data } = await driverApi.post('/driver-auth/ack-tracking-notice');
+    setDriver(data.driver);
+    return data.driver;
+  }
+
   return (
-    <DriverAuthContext.Provider value={{ driver, loading, signIn, signOut }}>
+    <DriverAuthContext.Provider value={{ driver, loading, signIn, signOut, ackTrackingNotice }}>
       {children}
     </DriverAuthContext.Provider>
   );

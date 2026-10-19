@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Truck, Plus, Pencil, Trash2, X, Loader2 } from 'lucide-react';
+import { Plus, Pencil, Trash2, X, Loader2, Weight, StickyNote, Satellite } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { relativeTime } from '../lib/format.js';
+import { useCompany } from '../context/CompanyContext.jsx';
+import PageHeader from '../components/ui/PageHeader.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
+import Plate from '../components/ui/Plate.jsx';
+import { PremiumBadge } from '../components/ui/Status.jsx';
+import { EmptyVehiclesArt } from '../components/ui/Illustrations.jsx';
 
-const EMPTY_FORM = { name: '', plate: '', capacity: '', notes: '' };
+const EMPTY_FORM = { name: '', plate: '', capacity: '', notes: '', trackerId: '' };
 
 export default function AdminVehicles() {
+  const { premium } = useCompany();
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -33,7 +41,9 @@ export default function AdminVehicles() {
   }
   function openEdit(v) {
     setEditingId(v.id);
-    setForm({ name: v.name, plate: v.plate, capacity: v.capacity || '', notes: v.notes || '' });
+    setForm({
+      name: v.name, plate: v.plate, capacity: v.capacity || '', notes: v.notes || '', trackerId: v.trackerId || '',
+    });
     setError('');
     setShowForm(true);
   }
@@ -78,119 +88,154 @@ export default function AdminVehicles() {
     }
   }
 
+  const word = vehicles.length === 1 ? 'pojazd' : vehicles.length < 5 && vehicles.length > 0 ? 'pojazdy' : 'pojazdów';
+
   return (
-    <div className="max-w-5xl mx-auto p-4 space-y-4">
-      {/* Nagłówek */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <span className="grid place-items-center w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
-            <Truck size={20} />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold leading-tight">Pojazdy</h1>
-            <p className="text-sm text-slate-500">
-              Flota firmy — {vehicles.length} {vehicles.length === 1 ? 'pojazd' : vehicles.length < 5 && vehicles.length > 0 ? 'pojazdy' : 'pojazdów'}
-            </p>
-          </div>
-        </div>
-        <button onClick={openAdd} className="btn btn-primary">
-          <Plus size={16} /> Dodaj pojazd
-        </button>
-      </div>
+    <div className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-6 lg:pt-7">
+      <PageHeader
+        title="Pojazdy"
+        subtitle={loading ? 'Ładowanie…' : `Flota firmy: ${vehicles.length} ${word}`}
+        actions={
+          <button onClick={openAdd} className="btn btn-primary">
+            <Plus size={17} strokeWidth={2.6} /> Dodaj pojazd
+          </button>
+        }
+      />
 
       {error && !showForm && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>
+        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">
+          {error}
+        </div>
       )}
 
       {/* Formularz dodawania/edycji */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="card p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-slate-900">{editingId ? 'Edytuj pojazd' : 'Nowy pojazd'}</h2>
-            <button type="button" onClick={closeForm} className="btn btn-ghost p-1.5 text-slate-400">
-              <X size={16} />
+        <form onSubmit={handleSubmit} className="card mb-5 overflow-hidden">
+          <div className="flex items-center justify-between bg-ink px-4 py-3 text-surface">
+            <h2 className="font-extrabold">{editingId ? 'Edytuj pojazd' : 'Nowy pojazd'}</h2>
+            <button type="button" onClick={closeForm} className="grid h-8 w-8 place-items-center rounded-md hover:bg-surface/15" aria-label="Zamknij formularz">
+              <X size={17} />
             </button>
           </div>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div>
-              <label className="label">Nazwa *</label>
-              <input className="input" value={form.name} autoFocus
-                placeholder="np. Renault Master"
-                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+          <div className="space-y-4 p-4 sm:p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="ve-name">Nazwa *</label>
+                <input
+                  id="ve-name" className="input" value={form.name} autoFocus
+                  placeholder="np. Renault Master"
+                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="ve-plate">Nr rejestracyjny *</label>
+                <input
+                  id="ve-plate" className="input font-mono uppercase tracking-widest" value={form.plate}
+                  placeholder="np. WA 12345"
+                  onChange={(e) => setForm((f) => ({ ...f, plate: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="ve-cap">Ładowność / pojemność</label>
+                <input
+                  id="ve-cap" className="input" value={form.capacity}
+                  placeholder="np. 1200 kg / 12 m³"
+                  onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="ve-notes">Notatki</label>
+                <input
+                  id="ve-notes" className="input" value={form.notes}
+                  placeholder="np. przegląd do 10.2026"
+                  onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label flex items-center gap-2" htmlFor="ve-tracker">
+                  ID lokalizatora GPS (IMEI) {!premium && <PremiumBadge />}
+                </label>
+                <input
+                  id="ve-tracker" className="input font-mono" value={form.trackerId}
+                  placeholder="np. 356307042441013 — zostaw puste, jeśli auto nie ma lokalizatora"
+                  inputMode="numeric"
+                  onChange={(e) => setForm((f) => ({ ...f, trackerId: e.target.value }))}
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Dzięki temu pozycja z urządzenia w aucie trafia do tego pojazdu i widać ją na mapie floty.
+                </p>
+              </div>
             </div>
-            <div>
-              <label className="label">Nr rejestracyjny *</label>
-              <input className="input" value={form.plate}
-                placeholder="np. WA 12345"
-                onChange={(e) => setForm((f) => ({ ...f, plate: e.target.value }))} />
+            {error && <p role="alert" className="text-sm font-semibold text-red-600">{error}</p>}
+            <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+              <button type="button" onClick={closeForm} className="btn btn-secondary">Anuluj</button>
+              <button type="submit" disabled={saving} className="btn btn-primary">
+                {saving && <Loader2 size={16} className="animate-spin" />}
+                {editingId ? 'Zapisz zmiany' : 'Dodaj pojazd'}
+              </button>
             </div>
-            <div>
-              <label className="label">Ładowność / pojemność</label>
-              <input className="input" value={form.capacity}
-                placeholder="np. 1200 kg / 12 m³"
-                onChange={(e) => setForm((f) => ({ ...f, capacity: e.target.value }))} />
-            </div>
-            <div>
-              <label className="label">Notatki</label>
-              <input className="input" value={form.notes}
-                placeholder="np. przegląd do 10.2026"
-                onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
-            </div>
-          </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={closeForm} className="btn btn-secondary">Anuluj</button>
-            <button type="submit" disabled={saving} className="btn btn-primary">
-              {saving && <Loader2 size={15} className="animate-spin" />}
-              {editingId ? 'Zapisz zmiany' : 'Dodaj pojazd'}
-            </button>
           </div>
         </form>
       )}
 
       {/* Lista pojazdów */}
       {loading ? (
-        <p className="text-sm text-slate-500 py-8 text-center">Ładowanie…</p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map((i) => <div key={i} className="skeleton h-36" />)}
+        </div>
       ) : vehicles.length === 0 ? (
-        <div className="card p-10 text-center">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-brand-50 text-brand-400 flex items-center justify-center mb-3">
-            <Truck size={24} />
-          </div>
-          <p className="font-semibold text-slate-700">Brak pojazdów we flocie</p>
-          <p className="text-sm text-slate-500 mt-1">Dodaj pierwszy pojazd, aby przypisywać go do tras.</p>
+        <div className="card">
+          <EmptyState
+            art={EmptyVehiclesArt}
+            title="Brak pojazdów we flocie"
+            text="Dodaj pierwszy pojazd, aby przypisywać go do tras i kierowców."
+            action={
+              <button onClick={openAdd} className="btn btn-primary">
+                <Plus size={17} strokeWidth={2.6} /> Dodaj pojazd
+              </button>
+            }
+          />
         </div>
       ) : (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {vehicles.map((v) => (
-            <div key={v.id} className="card p-4 flex flex-col gap-2 hover:shadow-lg transition-shadow">
+            <article key={v.id} className="card card-hover flex flex-col gap-3 p-4">
               <div className="flex items-start gap-3">
-                <span className="grid place-items-center w-9 h-9 rounded-xl bg-brand-50 text-brand-600 shrink-0">
-                  <Truck size={17} />
-                </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold text-slate-900 truncate">{v.name}</p>
-                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-xs font-mono font-semibold text-slate-700 tracking-wide">
-                    {v.plate}
-                  </span>
+                  <p className="truncate text-base font-extrabold text-ink">{v.name}</p>
+                  <div className="mt-2"><Plate value={v.plate} /></div>
                 </div>
-                <div className="flex gap-1 shrink-0">
-                  <button onClick={() => openEdit(v)} title="Edytuj"
-                    className="btn btn-ghost p-1.5 text-slate-400 hover:text-brand-600">
-                    <Pencil size={15} />
+                <div className="-mr-1.5 flex shrink-0">
+                  <button onClick={() => openEdit(v)} title="Edytuj" aria-label={`Edytuj pojazd ${v.name}`} className="btn btn-ghost btn-icon btn-sm">
+                    <Pencil size={16} />
                   </button>
-                  <button onClick={() => handleDelete(v)} title="Usuń"
-                    className="btn btn-ghost p-1.5 text-slate-400 hover:text-red-600">
-                    <Trash2 size={15} />
+                  <button onClick={() => handleDelete(v)} title="Usuń" aria-label={`Usuń pojazd ${v.name}`} className="btn btn-ghost btn-icon btn-sm hover:text-danger">
+                    <Trash2 size={16} />
                   </button>
                 </div>
               </div>
-              {(v.capacity || v.notes) && (
-                <div className="text-xs text-slate-500 space-y-0.5 pl-12">
-                  {v.capacity && <p>Ładowność: {v.capacity}</p>}
-                  {v.notes && <p className="truncate" title={v.notes}>{v.notes}</p>}
-                </div>
+              {(v.capacity || v.notes || v.trackerId) && (
+                <dl className="space-y-1.5 border-t border-slate-200 pt-3 text-[13px] text-slate-600">
+                  {v.capacity && (
+                    <div className="flex items-center gap-2"><Weight size={14} className="shrink-0 text-slate-400" /><dd>{v.capacity}</dd></div>
+                  )}
+                  {v.trackerId && (
+                    <div className="flex items-center gap-2">
+                      <Satellite size={14} className="shrink-0 text-slate-400" />
+                      <dd className="min-w-0">
+                        <span className="font-mono text-xs">{v.trackerId}</span>
+                        <span className="ml-2 text-xs text-slate-500">
+                          {v.lastSignalAt ? `sygnał: ${relativeTime(v.lastSignalAt)}` : 'brak sygnału'}
+                        </span>
+                      </dd>
+                    </div>
+                  )}
+                  {v.notes && (
+                    <div className="flex items-start gap-2"><StickyNote size={14} className="mt-0.5 shrink-0 text-slate-400" /><dd className="line-clamp-2">{v.notes}</dd></div>
+                  )}
+                </dl>
               )}
-            </div>
+            </article>
           ))}
         </div>
       )}

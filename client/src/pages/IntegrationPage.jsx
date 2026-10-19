@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { Wordmark } from '../components/ui/Logo.jsx';
 import {
   Map, KeyRound, Terminal, Code2, FileCode2, Github, ChevronRight,
   Check, Copy, AlertTriangle, Info, Send, ListChecks, Zap,
@@ -19,19 +21,19 @@ function CodeBlock({ children, lang = 'bash' }) {
     }
   }
   return (
-    <div className="relative group rounded-xl overflow-hidden border border-slate-700 bg-slate-900 my-3">
-      <div className="flex items-center justify-between px-3 py-1.5 bg-slate-800/80 border-b border-slate-700">
-        <span className="text-[11px] uppercase tracking-wider text-slate-400 font-mono">{lang}</span>
+    <div className="relative group rounded-lg overflow-hidden border border-[#34352f] bg-[#17181a] my-3">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-[#222326] border-b border-[#34352f]">
+        <span className="text-[11px] uppercase tracking-wider text-white/55 font-mono">{lang}</span>
         <button
           onClick={copy}
-          className="text-slate-400 hover:text-white transition-colors flex items-center gap-1 text-[11px]"
+          className="text-white/60 hover:text-white transition-colors flex items-center gap-1 text-[11px]"
         >
           {copied ? <Check size={12} /> : <Copy size={12} />}
           {copied ? 'Skopiowano' : 'Kopiuj'}
         </button>
       </div>
       <pre className="p-3 md:p-4 overflow-x-auto text-xs md:text-[13px] leading-relaxed">
-        <code className="text-slate-100 font-mono whitespace-pre">{children}</code>
+        <code className="text-[#f1f1ec] font-mono whitespace-pre">{children}</code>
       </pre>
     </div>
   );
@@ -40,9 +42,9 @@ function CodeBlock({ children, lang = 'bash' }) {
 function Section({ id, icon: Icon, title, children }) {
   return (
     <section id={id} className="scroll-mt-20">
-      <h2 className="flex items-center gap-2.5 text-xl md:text-2xl font-bold text-slate-900 mb-3">
+      <h2 className="flex items-center gap-2.5 text-xl md:text-2xl font-extrabold text-ink mb-3 [font-stretch:90%]">
         {Icon && (
-          <span className="grid place-items-center w-9 h-9 rounded-xl bg-brand-50 text-brand-600 shrink-0">
+          <span className="grid place-items-center w-9 h-9 rounded-md bg-signal text-[#121212] shrink-0">
             <Icon size={18} />
           </span>
         )}
@@ -86,35 +88,33 @@ const TOC = [
 // ── Strona ────────────────────────────────────────────────────────────────────
 
 export default function IntegrationPage() {
+  const { user } = useAuth();
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* ── Nagłówek (własny — Navbar znika dla niezalogowanych) ────────────── */}
-      <header className="bg-white/80 backdrop-blur-lg border-b border-slate-200/70 sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="grid place-items-center w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
-              <Map size={18} />
-            </span>
-            <span className="font-extrabold text-base bg-gradient-to-r from-brand-700 to-brand-500 bg-clip-text text-transparent">
-              Order Tracker
-            </span>
-          </Link>
-          <Link to="/login" className="btn btn-secondary text-sm py-1.5">
-            Zaloguj się
-          </Link>
-        </div>
-      </header>
+    <div className="min-h-dvh bg-paper">
+      {/* ── Nagłówek publiczny (dla zalogowanych nawigację daje powłoka aplikacji) ── */}
+      {!user && (
+        <header className="sticky top-0 z-50 bg-rail text-white">
+          <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+            <Link to="/" aria-label="Order Tracker — strona główna">
+              <Wordmark size={34} />
+            </Link>
+            <Link to="/login" className="btn btn-primary btn-sm">
+              Zaloguj się
+            </Link>
+          </div>
+        </header>
+      )}
 
       {/* ── Hero ─────────────────────────────────────────────────────────────── */}
-      <div className="bg-gradient-to-br from-brand-600 to-brand-800 text-white">
+      <div className="bg-signal text-[#121212]">
         <div className="max-w-6xl mx-auto px-4 py-12 md:py-16">
-          <div className="inline-flex items-center gap-2 bg-white/15 backdrop-blur rounded-full px-3 py-1 text-xs font-medium mb-4">
+          <div className="inline-flex items-center gap-2 border-2 border-[#121212] rounded-md px-3 py-1 text-xs font-bold mb-4">
             <Zap size={13} /> API dla programistów
           </div>
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-3">
+          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight mb-3 [font-stretch:85%]">
             Integracja API — wysyłaj zamówienia do Order-trackera
           </h1>
-          <p className="text-brand-50/90 max-w-2xl text-base md:text-lg leading-relaxed">
+          <p className="text-[#121212]/85 max-w-2xl text-base md:text-lg leading-relaxed">
             Podłącz swój sklep, system ERP lub formularz na stronie. Jednym żądaniem HTTP
             wyślesz zamówienie, a Order-tracker sam zapisze je, zlokalizuje adres na mapie
             i pokaże w panelu dyspozytora.
@@ -127,14 +127,14 @@ export default function IntegrationPage() {
         {/* Spis treści (desktop) */}
         <aside className="hidden md:block">
           <nav className="sticky top-24 space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2 px-3">
+            <p className="col-head text-slate-500 mb-2 px-3">
               Spis treści
             </p>
             {TOC.map((item) => (
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-slate-600 hover:bg-brand-50 hover:text-brand-700 transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-slate-600 hover:bg-signal-soft hover:text-ink transition-colors"
               >
                 <ChevronRight size={13} className="text-slate-300" />
                 {item.label}
@@ -153,21 +153,21 @@ export default function IntegrationPage() {
               współrzędne GPS z adresu (żeby pokazać pin na mapie) i zwraca identyfikator.
             </p>
 
-            <div className="my-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+            <div className="my-5 rounded-xl border border-slate-200 bg-surface p-5">
               <div className="flex flex-col md:flex-row md:items-center gap-3 text-sm">
                 <div className="flex-1 rounded-xl bg-slate-100 p-3 text-center">
                   <p className="font-semibold text-slate-700">Twoja aplikacja</p>
                   <p className="text-xs text-slate-500 mt-0.5">sklep · ERP · CRM</p>
                 </div>
-                <div className="flex md:flex-col items-center gap-1 text-brand-600 font-mono text-xs">
+                <div className="flex md:flex-col items-center gap-1 text-ink font-mono text-xs">
                   <span>POST</span>
                   <ChevronRight size={16} className="hidden md:block rotate-90" />
                   <ChevronRight size={16} className="md:hidden" />
                   <span className="text-slate-400">X-Api-Key</span>
                 </div>
-                <div className="flex-1 rounded-xl bg-brand-50 p-3 text-center">
-                  <p className="font-semibold text-brand-700">Order-tracker</p>
-                  <p className="text-xs text-brand-600/70 mt-0.5">zapis + geokodowanie</p>
+                <div className="flex-1 rounded-lg bg-signal text-[#121212] p-3 text-center">
+                  <p className="font-semibold text-[#121212]">Order-tracker</p>
+                  <p className="text-xs text-[#121212]/70 mt-0.5">zapis + geokodowanie</p>
                 </div>
                 <div className="flex md:flex-col items-center gap-1 text-emerald-600 font-mono text-xs">
                   <span>201</span>
@@ -199,7 +199,7 @@ export default function IntegrationPage() {
                 { t: 'Skopiuj klucz natychmiast', d: 'nie będzie więcej pokazany. Format: otk_xxx...' },
               ].map((step, i) => (
                 <li key={i} className="flex gap-3">
-                  <span className="grid place-items-center w-7 h-7 rounded-full bg-brand-600 text-white text-sm font-bold shrink-0">
+                  <span className="grid place-items-center w-7 h-7 rounded-full border-[3px] border-[#121212] bg-signal text-[#121212] text-sm font-extrabold shrink-0">
                     {i + 1}
                   </span>
                   <div className="pt-0.5">
@@ -224,7 +224,7 @@ export default function IntegrationPage() {
 
           {/* ── 3. Endpoint ──────────────────────────────────────────────────── */}
           <Section id="endpoint" icon={Terminal} title="Endpoint i nagłówki">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 my-3">
+            <div className="rounded-lg border border-slate-200 bg-surface p-4 my-3">
               <div className="flex items-center gap-2 mb-1">
                 <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold font-mono">
                   POST
@@ -300,6 +300,7 @@ export default function IntegrationPage() {
                     ['deliveryDate', 'nie', 'data ISO', 'Data dostawy, np. „2026-08-15"'],
                     ['details', 'nie', 'string', 'Uwagi'],
                     ['amount', 'nie', 'number', 'Kwota, np. 149.90'],
+                    ['serviceMinutes', 'nie', 'number', 'Czas pobytu u klienta w minutach (0–600), np. 90 dla montażu'],
                     ['lat, lng', 'nie', 'number', 'POMIŃ — serwer sam ustala z adresu'],
                   ].map(([pole, wym, typ, opis]) => (
                     <tr key={pole}>
@@ -535,19 +536,19 @@ else:
           </Section>
 
           {/* ── CTA końcowe ─────────────────────────────────────────────────── */}
-          <div className="rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 text-white p-6 md:p-8 text-center">
+          <div className="rounded-xl bg-rail text-white p-6 md:p-8 text-center">
             <h3 className="text-xl font-bold mb-2">Gotowy, żeby zacząć?</h3>
-            <p className="text-brand-50/90 mb-4 text-sm">
+            <p className="text-white/80 mb-4 text-sm">
               Zaloguj się do panelu i wygeneruj klucz API w Ustawieniach.
             </p>
-            <Link to="/login" className="inline-flex items-center gap-2 bg-white text-brand-700 font-semibold px-5 py-2.5 rounded-xl hover:bg-brand-50 transition-colors">
+            <Link to="/login" className="btn btn-primary">
               <KeyRound size={16} /> Przejdź do panelu
             </Link>
           </div>
         </article>
       </div>
 
-      <footer className="border-t border-slate-200 bg-white">
+      <footer className="border-t border-slate-200 bg-surface">
         <div className="max-w-6xl mx-auto px-4 py-6 text-center text-sm text-slate-500">
           Order Tracker — API integracyjne · Pytania? Skontaktuj się z administratorem systemu.
         </div>

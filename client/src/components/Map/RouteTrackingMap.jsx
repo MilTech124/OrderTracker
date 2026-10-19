@@ -1,59 +1,30 @@
-import { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
+import { useEffect, useMemo, useState } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, ZoomControl, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { api } from '../../lib/api.js';
+import { Check } from 'lucide-react';
 import { formatAddress } from '../../lib/googleMapsLink.js';
+import {
+  makeStopIcon, makeVehicleIcon, ROUTE_CASING, ROUTE_CORE, TRACK_CASING, TRACK_CORE,
+} from '../../lib/mapIcons.js';
+import { trackSegments, GAP_STYLE } from '../../lib/trackSegments.js';
+import { freshnessOf } from '../../lib/fleetStatus.js';
+import { formatClock } from '../../lib/format.js';
 
 const POLAND_CENTER = [52.0693, 19.4803];
-
-function makeStopIcon(index, total, completed) {
-  const isLast = index === total - 1;
-  const bg = completed ? '#9ca3af' : index === 0 ? '#16a34a' : isLast ? '#dc2626' : '#2563eb';
-  return L.divIcon({
-    className: '',
-    html: `<div style="
-      background:${bg};color:white;
-      width:28px;height:28px;
-      border-radius:50% 50% 50% 0;
-      transform:rotate(-45deg);
-      border:2px solid white;
-      box-shadow:0 2px 6px rgba(0,0,0,.4);
-      display:flex;align-items:center;justify-content:center;
-    ">
-      <span style="transform:rotate(45deg);font-size:11px;font-weight:700;">${index + 1}</span>
-    </div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 28],
-    popupAnchor: [0, -30],
-  });
-}
-
-function makeDriverIcon() {
-  return L.divIcon({
-    className: '',
-    html: `<div style="
-      background:#f59e0b;color:white;
-      width:34px;height:34px;border-radius:50%;
-      border:3px solid white;
-      box-shadow:0 2px 8px rgba(0,0,0,.5);
-      display:flex;align-items:center;justify-content:center;
-    ">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h4V5H10z"/><circle cx="12" cy="19" r="2"/></svg>
-    </div>`,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
-    popupAnchor: [0, -22],
-  });
-}
 
 function TrackingMapController({ driverPos, points }) {
   const map = useMap();
   const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
-    setTimeout(() => map.invalidateSize(), 0);
+    const ro = new ResizeObserver(() => map.invalidateSize());
+    ro.observe(map.getContainer());
+    return () => ro.disconnect();
+  }, [map]);
+
+  useEffect(() => {
     if (!initialized && points.length > 1) {
-      map.fitBounds(L.latLngBounds(points), { padding: [35, 35] });
+      map.fitBounds(L.latLngBounds(points), { padding: [40, 40] });
       setInitialized(true);
     } else if (!initialized && points.length === 1) {
       map.setView(points[0], 13);
@@ -61,53 +32,33 @@ function TrackingMapController({ driverPos, points }) {
     } else if (driverPos && !map.getBounds().pad(-0.2).contains(driverPos)) {
       map.panTo(driverPos);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [driverPos?.[0], driverPos?.[1], JSON.stringify(points), initialized, map]);
 
   return null;
 }
 
 // Mapa podglądu śledzenia dla admina: przystanki + ślad + bieżąca pozycja kierowcy.
-// trackData opcjonalne — jeśli podane, użyje ich zamiast fetchowania.
-export default function RouteTrackingMap({ route, trackData = null, refreshToken = 0, autoRefreshMs = 0 }) {
-  const [data, setData] = useState(trackData);
-  const [loading, setLoading] = useState(!trackData);
-
-  useEffect(() => {
-    if (trackData) {
-      setData(trackData);
-      setLoading(false);
-      return;
-    }
-    if (!route?.id) return;
-    let cancelled = false;
-    setLoading(true);
-    const load = () => api.get(`/routes/${route.id}/track`)
-      .then((r) => {
-        if (!cancelled) setData(r.data);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    load();
-    const intervalId = autoRefreshMs ? setInterval(load, autoRefreshMs) : null;
-    return () => {
-      cancelled = true;
-      if (intervalId) clearInterval(intervalId);
-    };
-  }, [route?.id, trackData, refreshToken, autoRefreshMs]);
-
+// `trackData` pochodzi ze wspólnego hooka useRouteTrack (jedno źródło dla mapy i panelu).
+export default function RouteTrackingMap({ route, trackData = null }) {
+  const data = trackData;
   const stops = route?.stops || [];
-  const validStops = stops.filter((s) => s.lat != null && s.lng != null);
-  const stopPoints = validStops.map((s) => [s.lat, s.lng]);
-  const track = data?.track || [];
-  const trackPath = track.map((p) => [p.lat, p.lng]);
+  const stopsState = data?.stopsState || [];
+  // aktualne odhaczenia z /track mają pierwszeństwo przed listą wczytaną wcześniej
+  const doneAt = (stop, index) => stopsState[index]?.completedAt ?? stop.completedAt;
+
+  const validStops = stops
+    .map((stop, index) => ({ stop, index }))
+    .filter(({ stop }) => stop.lat != null && stop.lng != null);
+  const stopPoints = validStops.map(({ stop }) => [stop.lat, stop.lng]);
+
+  const trail = useMemo(() => trackSegments(data?.track || []), [data?.track]);
   const driverPos = data?.currentLocation?.lat != null
     ? [data.currentLocation.lat, data.currentLocation.lng]
     : null;
   const remainingStopPoints = validStops
-    .filter((s) => !s.completedAt)
-    .map((s) => [s.lat, s.lng]);
+    .filter(({ stop, index }) => !doneAt(stop, index))
+    .map(({ stop }) => [stop.lat, stop.lng]);
   const activeRoutePath = driverPos
     ? [driverPos, ...remainingStopPoints]
     : [
@@ -121,77 +72,85 @@ export default function RouteTrackingMap({ route, trackData = null, refreshToken
 
   const center = driverPos || stopPoints[0] || POLAND_CENTER;
   const mapPoints = [...(driverPos ? [driverPos] : []), ...stopPoints];
+  const freshness = freshnessOf(data?.currentLocation?.recordedAt || data?.lastPositionAt);
 
   return (
     <MapContainer
       center={center}
-      zoom={stopPoints.length > 1 || trackPath.length > 1 ? 11 : 13}
+      zoom={stopPoints.length > 1 || (data?.track?.length ?? 0) > 1 ? 11 : 13}
       style={{ height: '100%', width: '100%' }}
       scrollWheelZoom
+      zoomControl={false}
     >
       <TileLayer
-        attribution='&copy; OpenStreetMap'
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+      <ZoomControl position="bottomright" />
 
-      {/* Ślad kierowcy — pogrubiona pomarańczowa linia */}
-      {trackPath.length > 1 && (
-        <Polyline positions={trackPath} pathOptions={{ color: '#f59e0b', weight: 4, opacity: 0.7 }} />
-      )}
-
-      {/* Planowana linia trasy — przerywana niebieska */}
+      {/* Pozostała droga: obrys + żółty środek */}
       {displayedRoutePath.length > 1 && (
-        <Polyline positions={displayedRoutePath} pathOptions={{ color: '#2563eb', dashArray: '6 6', weight: 4, opacity: 0.7 }} />
+        <>
+          <Polyline positions={displayedRoutePath} pathOptions={ROUTE_CASING} />
+          <Polyline positions={displayedRoutePath} pathOptions={ROUTE_CORE} />
+        </>
       )}
 
-      {/* Przystanki */}
-      {stopPoints.map((p, i) => (
-        <Marker
-          key={i}
-          position={p}
-          icon={makeStopIcon(i, stopPoints.length, !!validStops[i]?.completedAt)}
-        >
-          <Popup>
-            <strong>#{i + 1} — {validStops[i]?.title || validStops[i]?.city}</strong>
-            <br />
-            {formatAddress(validStops[i])}
-            {validStops[i]?.completedAt && (
-              <>
-                <br />
-                <span style={{ color: '#16a34a' }}>
-                  ✓ {new Date(validStops[i].completedAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}
-                </span>
-              </>
-            )}
-          </Popup>
-        </Marker>
+      {/* Ślad kierowcy — niebieska linia z białym obrysem; przerwy w danych bez linii „na skróty” */}
+      {trail.gaps.map((gap, i) => <Polyline key={`g${i}`} positions={gap} pathOptions={GAP_STYLE} />)}
+      {trail.segments.filter((segment) => segment.length > 1).map((segment, i) => (
+        <span key={`t${i}`}>
+          <Polyline positions={segment} pathOptions={TRACK_CASING} />
+          <Polyline positions={segment} pathOptions={TRACK_CORE} />
+        </span>
       ))}
 
-      {/* Bieżąca pozycja kierowcy */}
+      {/* Przystanki */}
+      {validStops.map(({ stop, index }) => {
+        const completedAt = doneAt(stop, index);
+        return (
+          <Marker
+            key={index}
+            position={[stop.lat, stop.lng]}
+            icon={makeStopIcon(index, { done: !!completedAt, first: index === 0 })}
+            zIndexOffset={500}
+          >
+            <Popup>
+              <p className="text-[15px] font-extrabold leading-tight">#{index + 1} · {stop.title || stop.city}</p>
+              <p className="mt-1 text-xs text-slate-500">{formatAddress(stop)}</p>
+              {stop.plannedArrivalAt && <p className="mt-1 text-xs text-slate-500">Plan: {formatClock(stop.plannedArrivalAt)}</p>}
+              {completedAt && (
+                <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+                  <Check size={13} strokeWidth={3} />
+                  {formatClock(completedAt)}
+                </p>
+              )}
+            </Popup>
+          </Marker>
+        );
+      })}
+
+      {/* Bieżąca pozycja kierowcy (kurs, świeżość sygnału) */}
       {driverPos && (
-        <Marker position={driverPos} icon={makeDriverIcon()}>
+        <Marker
+          position={driverPos}
+          icon={makeVehicleIcon({ heading: data.currentLocation.heading, freshness })}
+          zIndexOffset={1000}
+        >
           <Popup>
-            <strong>Pozycja kierowcy</strong>
-            {data?.currentLocation?.speed != null && (
-              <>
-                <br />
-                prędkość: {Math.round((data.currentLocation.speed || 0) * 3.6)} km/h
-              </>
-            )}
-            {data?.currentLocation?.accuracy != null && (
-              <>
-                <br />
-                dokładność: ±{Math.round(data.currentLocation.accuracy)} m
-              </>
-            )}
-            {data?.currentLocation?.receivedAt && (
-              <>
-                <br />
-                <span style={{ color: '#64748b' }}>
-                  {new Date(data.currentLocation.receivedAt).toLocaleString('pl-PL')}
-                </span>
-              </>
-            )}
+            <p className="text-[15px] font-extrabold leading-tight">Pozycja kierowcy</p>
+            <div className="mt-1 space-y-0.5 text-xs text-slate-500">
+              {data?.currentLocation?.speed != null && (
+                <p>prędkość: {Math.round((data.currentLocation.speed || 0) * 3.6)} km/h</p>
+              )}
+              {data?.currentLocation?.accuracy != null && (
+                <p>dokładność: ±{Math.round(data.currentLocation.accuracy)} m</p>
+              )}
+              {data?.currentLocation?.receivedAt && (
+                <p>{new Date(data.currentLocation.receivedAt).toLocaleString('pl-PL')}</p>
+              )}
+              {data?.currentLocation?.source === 'device' && <p>źródło: lokalizator w pojeździe</p>}
+            </div>
           </Popup>
         </Marker>
       )}

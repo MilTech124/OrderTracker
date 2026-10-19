@@ -1,23 +1,50 @@
 <!doctype html>
-<html lang="pl">
+<html lang="pl" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#4f46e5" />
+    <meta name="theme-color" content="#141414" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="Orders" />
-    <title>Order Tracker</title>
+    <title>Order Tracker — zamówienia, trasy i kierowcy w jednym narzędziu</title>
+    <meta name="description" content="Planuj trasy jednym kliknięciem, śledź kierowców na żywo i zbieraj dowód dostawy: zdjęcie i podpis klienta. Panel dyspozytora i aplikacja kierowcy na Androida i iPhone&#39;a." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pl_PL" />
+    <meta property="og:site_name" content="Order Tracker" />
+    <meta property="og:title" content="Order Tracker — każda dostawa jak odjazd na tablicy" />
+    <meta property="og:description" content="Planowanie tras, aplikacja kierowcy z GPS w tle, dowód dostawy i mapa floty w jednym narzędziu." />
+    <meta property="og:image" content="/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Motyw ustawiany przed pierwszym rysowaniem, żeby nie było błysku jasnego tła -->
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('orderTrackerTheme') || 'system';
+          var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
+    <!--
+      THESIS: Zamówienia i trasy czytane jak żółty rozkład „Odjazdy": sztywna siatka wierszy, godzina/dzień jako bohater, trasa jako linia z przystankami. Odrzuca domyślny panel SaaS (indygo, białe karty, kafelki z ikonami).
+      OWN-WORLD: czarna szyna nawigacji + żółć sygnałowa #FFD500 jako wypełnienie z czarnym tekstem (nigdy tekst żółty na bieli); papier-asfalt (neutralna skala slate), pieczątki stanów, okrągłe „stacje" numerowane, tablica rejestracyjna PL, krój Archivo (wąski dla cyfr).
+      STORY: dyspozytor w kilka sekund widzi co jest pilne (kolor komórki dni = kolor pinezki), planuje trasę z mapy; kierowca ma jeden duży przystanek i jeden przycisk.
+      FIRST VIEWPORT: szyna 248px po lewej; tablica zamówień grupowana dniami (czerwony „Po terminie", żółty „Dziś") obok mapy; akcja główna „Nowe zamówienie" żółta w prawym górnym rogu.
+      FORM: Żółty Rozkład Odjazdów — wybór nr 6 z listy własnej; seed 12e4bb98 (mode operate).
+      FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+    -->
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

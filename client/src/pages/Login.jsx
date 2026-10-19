@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import AuthLayout, { PasswordField } from '../components/Layout/AuthLayout.jsx';
 
 export default function Login() {
   const { user, signIn, loading } = useAuth();
@@ -31,53 +33,54 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="card p-8 w-full max-w-md">
-        <h1 className="text-2xl font-bold mb-1">Logowanie</h1>
-        <p className="text-sm text-slate-500 mb-6">Order Tracker</p>
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <label className="label">Email</label>
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input"
-            />
+    <AuthLayout
+      title="Zaloguj się"
+      subtitle="Panel dyspozytora: zamówienia, trasy i kierowcy."
+      footer={
+        <>
+          <p>
+            Nie masz konta?{' '}
+            <Link to="/register" className="link font-bold">Zarejestruj się</Link>
+          </p>
+          <p>
+            Jesteś kierowcą?{' '}
+            <Link to="/driver/login" className="link font-bold">Wejdź do panelu kierowcy</Link>
+          </p>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} className="space-y-4">
+        <div>
+          <label className="label" htmlFor="login-email">Email</label>
+          <input
+            id="login-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="input"
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="login-password">Hasło</label>
+          <PasswordField
+            id="login-password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+        {error && (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700">
+            {error}
           </div>
-          <div>
-            <label className="label">Hasło</label>
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input"
-            />
-          </div>
-          {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded text-sm text-red-700">
-              {error}
-            </div>
-          )}
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn btn-primary w-full justify-center"
-          >
-            {loading ? 'Logowanie...' : 'Zaloguj'}
-          </button>
-        </form>
-        <p className="text-sm text-slate-600 mt-4 text-center">
-          Nie masz konta?{' '}
-          <Link to="/register" className="text-brand-600 hover:underline">
-            Zarejestruj się
-          </Link>
-        </p>
-      </div>
-    </div>
+        )}
+        <button type="submit" disabled={loading} className="btn btn-primary w-full min-h-[46px] text-[15px]">
+          {loading && <Loader2 size={17} className="animate-spin" />}
+          {loading ? 'Logowanie…' : 'Zaloguj'}
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

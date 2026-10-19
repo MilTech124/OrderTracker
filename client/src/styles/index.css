@@ -4,133 +4,612 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ════════════════════════════════════════════════════════════════════════════
+   ŻÓŁTY ROZKŁAD ODJAZDÓW — tokeny
+   Rampy slate/red/amber/… generuje tailwind.config.js. Tu: kolory semantyczne.
+   ════════════════════════════════════════════════════════════════════════════ */
+:root {
+  color-scheme: light;
+  --bg: 238 239 235;
+  --surface: 255 255 255;
+  --ink: 18 18 18;
+  --rail: 20 20 20;
+  --signal: 255 213 0;
+  --signal-soft: 255 246 194;
+  --danger: 200 38 30;
+  --success: 24 122 63;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --chrome-top: 0px;
+  --chrome-bottom: 0px;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: 18 19 16;
+  --surface: 28 29 25;
+  --ink: 247 247 242;
+  --rail: 9 9 8;
+  --signal-soft: 58 51 6;
+}
+
+/* Mobile: górny pasek 56px + dolny pasek kart 64px (+ safe-area) */
+@media (max-width: 1023.98px) {
+  :root {
+    --chrome-top: 56px;
+    --chrome-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   BAZA
+   ════════════════════════════════════════════════════════════════════════════ */
 html, body, #root {
   height: 100%;
   margin: 0;
-  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: #0f172a;
+}
+
+body {
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
+  font-family: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.5;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
 }
 
-/* Subtelne, nowoczesne tło z delikatnym gradientem */
-body {
-  background-color: #f6f7fb;
-  background-image:
-    radial-gradient(60rem 60rem at 110% -10%, rgba(99, 102, 241, 0.08), transparent 60%),
-    radial-gradient(50rem 50rem at -10% 0%, rgba(56, 189, 248, 0.07), transparent 55%);
-  background-attachment: fixed;
+::selection {
+  background: rgb(var(--signal));
+  color: #121212;
 }
 
-/* Cyfry tabelaryczne — równe kolumny liczb/dat */
-.tabular-nums { font-variant-numeric: tabular-nums; }
-
-/* Minimalne rozmiary dotyku (WCAG) */
-button, select, input[type="checkbox"] {
-  min-height: 36px;
+:focus-visible {
+  outline: 2px solid rgb(var(--ink));
+  outline-offset: 2px;
 }
 
-/* Zapobiegaj auto-zoom na iOS przy focus na input */
-@media (max-width: 768px) {
-  input, select, textarea {
-    font-size: 16px !important;
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--slate-300)) transparent;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--slate-300));
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: rgb(var(--slate-400)); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
+/* iOS: bez auto-zoomu przy focusie */
+@media (max-width: 768px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* Checkbox — kwadratowy, żółty po zaznaczeniu */
+input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid rgb(var(--slate-400));
+  border-radius: 4px;
+  background: rgb(var(--surface));
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+input[type='checkbox']:hover { border-color: rgb(var(--ink)); }
+input[type='checkbox']:checked {
+  background-color: rgb(var(--signal));
+  border-color: #121212;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23121212' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  background-size: 14px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+input[type='color'] {
+  padding: 2px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   KOMPONENTY
+   ════════════════════════════════════════════════════════════════════════════ */
+@layer components {
+  /* ── Przyciski ─────────────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 40px;
+    padding: 0 1rem;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled, .btn[aria-disabled='true'] { opacity: 0.45; pointer-events: none; }
+
+  .btn-primary { background: rgb(var(--signal)); color: #121212; border-color: #121212; }
+  .btn-primary:hover { background: #ffe033; }
+  .btn-primary:active { background: #f2c800; }
+
+  .btn-dark { background: rgb(var(--ink)); color: rgb(var(--surface)); border-color: rgb(var(--ink)); }
+  .btn-dark:hover { background: rgb(var(--slate-700)); border-color: rgb(var(--slate-700)); }
+
+  .btn-secondary {
+    background: rgb(var(--surface));
+    color: rgb(var(--ink));
+    border-color: rgb(var(--slate-300));
+  }
+  .btn-secondary:hover { border-color: rgb(var(--ink)); background: rgb(var(--slate-50)); }
+
+  .btn-danger { background: rgb(var(--danger)); color: #fff; border-color: rgb(var(--danger)); }
+  .btn-danger:hover { filter: brightness(0.92); }
+
+  .btn-ghost { background: transparent; color: rgb(var(--slate-600)); }
+  .btn-ghost:hover { background: rgb(var(--slate-100)); color: rgb(var(--ink)); }
+
+  .btn-sm { min-height: 34px; padding: 0 0.7rem; font-size: 0.8125rem; border-radius: 5px; }
+  .btn-icon { width: 40px; padding: 0; }
+  .btn-icon.btn-sm { width: 34px; }
+
+  /* ── Pola formularzy ───────────────────────────────────────────────────── */
+  .input {
+    width: 100%;
+    min-height: 40px;
+    padding: 0.5rem 0.75rem;
+    background-color: rgb(var(--surface));
+    color: rgb(var(--ink));
+    border: 1px solid rgb(var(--slate-300));
+    border-radius: 6px;
+    font-size: 0.875rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .input::placeholder { color: rgb(var(--slate-400)); opacity: 0.8; }
+  .input:hover { border-color: rgb(var(--slate-400)); }
+  .input:focus {
+    outline: none;
+    border-color: rgb(var(--ink));
+    box-shadow: 0 0 0 3px rgb(var(--signal) / 0.6);
+  }
+  .input:disabled { opacity: 0.55; cursor: not-allowed; }
+  select.input {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2.1rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23121212' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 14px;
+    cursor: pointer;
+  }
+  [data-theme='dark'] select.input {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23f7f7f2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  }
+  textarea.input { min-height: 96px; resize: vertical; }
+
+  .label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: rgb(var(--slate-600));
+  }
+
+  /* ── Powierzchnie ──────────────────────────────────────────────────────── */
+  .card {
+    background: rgb(var(--surface));
+    border: 1px solid rgb(var(--slate-200));
+    border-radius: 8px;
+  }
+  .card-hover { transition: border-color 0.15s; }
+  .card-hover:hover { border-color: rgb(var(--ink)); }
+
+  .panel-2 {
+    background: rgb(var(--slate-50));
+    border: 1px solid rgb(var(--slate-200));
+    border-radius: 8px;
+  }
+
+  /* ── Znaczniki statusu: kwadrat + etykieta ─────────────────────────────── */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 24px;
+    padding: 0 0.5rem;
+    border-radius: 4px;
+    border: 1px solid rgb(var(--slate-200));
+    background: rgb(var(--slate-100));
+    color: rgb(var(--slate-700));
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .badge::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--sw, rgb(var(--slate-400)));
+  }
+  .badge-nowe        { --sw: #2f6fde; }
+  .badge-w_trakcie   { --sw: #e58a00; }
+  .badge-w_trasie    { --sw: #0b8a7b; }
+  .badge-dostarczone { --sw: #1e9e55; }
+  .badge-anulowane   { --sw: #8a8d84; }
+  .badge-zaplanowana  { --sw: #2f6fde; }
+  .badge-w_realizacji { --sw: #e58a00; }
+  .badge-zakonczona   { --sw: #1e9e55; }
+  .badge-anulowana    { --sw: #8a8d84; }
+  .badge-plain::before { display: none; }
+
+  /* Pieczątka — stany zamknięte nie znikają, tylko się pieczętują */
+  .stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.12rem 0.45rem;
+    border: 2px solid currentColor;
+    border-radius: 4px;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    font-stretch: 80%;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    line-height: 1.2;
+    transform: rotate(-2.5deg);
+    opacity: 0.92;
+    white-space: nowrap;
+  }
+  .stamp-ok { color: #187a3f; }
+  [data-theme='dark'] .stamp-ok { color: #5ad48a; }
+  .stamp-void { color: rgb(var(--slate-500)); }
+
+  /* ── Skala cyfr: godziny, daty i kwoty zawsze tym samym krojem ─────────── */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-stretch: 75%;
+    font-weight: 800;
+    letter-spacing: -0.005em;
+    line-height: 1;
+  }
+  .num-xl { font-size: 2.25rem; }
+  .num-lg { font-size: 1.5rem; }
+  .num-md { font-size: 1.125rem; }
+  .num-sm { font-size: 0.875rem; font-weight: 700; }
+
+  /* Komórka „dni do dostawy" — kolor jak pinezka na mapie */
+  .day-cell {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 2px;
+    width: 52px;
+    min-height: 52px;
+    flex: none;
+    border-radius: 6px;
+    background: var(--urg, rgb(var(--slate-400)));
+    color: var(--urg-ink, #fff);
+    text-align: center;
+  }
+
+  /* Nagłówek kolumn tablicy */
+  .col-head {
+    font-size: 0.6875rem;
+    font-weight: 800;
+    font-stretch: 85%;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ── Dokumentacja integracji ───────────────────────────────────────────── */
+  .inline-code {
+    background: rgb(var(--slate-100));
+    color: rgb(var(--ink));
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.85em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .link {
+    color: rgb(var(--ink));
+    text-decoration: underline;
+    text-decoration-color: rgb(var(--signal));
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+  }
+  .link:hover { background: rgb(var(--signal) / 0.45); }
+  .prose-integration {
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    color: rgb(var(--slate-600));
+  }
+  .prose-integration code {
+    background: rgb(var(--slate-100));
+    color: rgb(var(--ink));
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.85em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .prose-integration strong { color: rgb(var(--ink)); font-weight: 700; }
+  .prose-integration ul { margin: 0.5rem 0; }
+  .prose-integration ul > li + li { margin-top: 0.25rem; }
+
+  /* ── Szkielet ładowania ────────────────────────────────────────────────── */
+  .skeleton {
+    background: linear-gradient(90deg, rgb(var(--slate-100)) 0%, rgb(var(--slate-200)) 50%, rgb(var(--slate-100)) 100%);
+    background-size: 200% 100%;
+    animation: sk 1.4s ease-in-out infinite;
+    border-radius: 4px;
+  }
+  @keyframes sk {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   MAPA (Leaflet) — kafelki wyciszone, kontrolki i dymki w stylu rozkładu
+   ════════════════════════════════════════════════════════════════════════════ */
 .leaflet-container {
   width: 100% !important;
   height: 100% !important;
-  min-height: 300px;
+  min-height: 240px;
   z-index: 0;
   font-family: inherit;
+  background: rgb(var(--slate-100));
+}
+.leaflet-tile-pane { filter: saturate(0.55) contrast(1.02); }
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) saturate(0.45) brightness(0.82) contrast(0.95);
 }
 
-/* Poprawka: cluster ikony nie dziedziczą błędnych stylów */
-.leaflet-marker-icon {
-  background: none !important;
-  border: none !important;
+.leaflet-marker-icon.ot-icon { background: none !important; border: none !important; }
+.leaflet-marker-icon { background: none !important; border: none !important; }
+
+.leaflet-bar {
+  border: 1px solid rgb(var(--slate-300)) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 2px 8px rgba(18, 18, 18, 0.18) !important;
+  overflow: hidden;
+}
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  width: 36px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  background-color: rgb(var(--surface));
+  color: rgb(var(--ink)) !important;
+  border-bottom: 1px solid rgb(var(--slate-200)) !important;
+  border-radius: 0 !important;
+}
+.leaflet-bar a:hover { background-color: rgb(var(--signal-soft)); }
+.leaflet-bar a:last-child { border-bottom: none !important; }
+
+.leaflet-control-attribution {
+  background: rgb(var(--surface) / 0.82) !important;
+  color: rgb(var(--slate-500)) !important;
+  font-size: 10px !important;
+}
+.leaflet-control-attribution a { color: rgb(var(--slate-600)) !important; }
+
+.leaflet-popup-content-wrapper {
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+  border: 1px solid rgb(var(--slate-300));
+  border-radius: 8px;
+  box-shadow: 0 14px 36px -10px rgba(18, 18, 18, 0.4), 0 2px 8px rgba(18, 18, 18, 0.16);
+  padding: 0;
+}
+.leaflet-popup-content { margin: 12px 14px; font-size: 13px; line-height: 1.5; min-width: 190px; }
+.leaflet-popup-content p { margin: 0; }
+.leaflet-popup-tip { background: rgb(var(--surface)); border: 1px solid rgb(var(--slate-300)); box-shadow: none; }
+.leaflet-container a.leaflet-popup-close-button { color: rgb(var(--slate-500)); top: 6px; right: 6px; }
+.leaflet-container a.leaflet-popup-close-button:hover { color: rgb(var(--ink)); background: transparent; }
+
+/* Na stronie planowania — kontrolki zoom pod górnymi przyciskami */
+.route-page-map .leaflet-top.leaflet-right { top: 56px; right: 10px; }
+.route-page-map .leaflet-top.leaflet-left { top: 56px; }
+
+/* ── Znaczniki ───────────────────────────────────────────────────────────── */
+.ot-pin { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45)); transition: transform 0.15s var(--ease-out); transform-origin: 50% 100%; }
+.ot-pin.is-active { transform: scale(1.3); }
+.ot-stop {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ffd500;
+  color: #121212;
+  border: 3px solid #121212;
+  box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(0, 0, 0, 0.4);
+  font: 800 13px/1 'Archivo', sans-serif;
+  font-stretch: 75%;
+}
+.ot-stop.is-done { background: #8a8d84; color: #fff; border-color: #4b4d46; }
+.ot-stop.is-first { background: #121212; color: #ffd500; border-color: #ffd500; }
+.ot-hq {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: #121212;
+  border: 3px solid #ffd500;
+  box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.ot-driver { position: relative; width: 40px; height: 40px; }
+.ot-driver::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(255, 213, 0, 0.55);
+  animation: ot-pulse 1.8s ease-out infinite;
+}
+.ot-driver > span {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffd500;
+  border: 3px solid #121212;
+  box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+@keyframes ot-pulse {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+.ot-cluster {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #121212;
+  color: #ffd500;
+  border: 2px solid #ffd500;
+  box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(0, 0, 0, 0.4);
+  font: 800 15px/1 'Archivo', sans-serif;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+}
+.marker-cluster, .marker-cluster div { background: none !important; }
+
+/* Pojazd na mapie floty: znacznik z busem, strzałką kursu, kropką świeżości sygnału i tablicą */
+.ot-vehicle { position: relative; width: 44px; height: 44px; }
+.ot-vehicle__dir {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: transform 0.6s linear;
+}
+.ot-vehicle__dir::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  margin-left: -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 11px solid #121212;
+}
+.ot-vehicle__body {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffd500;
+  border: 3px solid #121212;
+  box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.ot-vehicle--stale .ot-vehicle__body { background: #e9d27a; }
+.ot-vehicle--offline .ot-vehicle__body,
+.ot-vehicle--none .ot-vehicle__body { background: #c9cbc2; }
+.ot-vehicle.is-selected .ot-vehicle__body { box-shadow: 0 0 0 2px #fff, 0 0 0 6px #121212, 0 3px 10px rgba(0, 0, 0, 0.5); }
+.ot-vehicle__dot {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #121212;
+}
+.ot-vehicle__label {
+  position: absolute;
+  top: 47px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 5px;
+  border-radius: 3px;
+  background: #121212;
+  color: #ffd500;
+  border: 1px solid #ffd500;
+  font: 800 11px/1 'Archivo', sans-serif;
+  font-stretch: 75%;
+  letter-spacing: 0.06em;
 }
 
-/* Zaokrąglone, lżejsze kontrolki mapy */
-.leaflet-control-zoom a,
-.leaflet-bar a {
-  border-radius: 8px !important;
-  color: #334155 !important;
-}
-.leaflet-control-zoom {
-  border: none !important;
-  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.25) !important;
+/* Na ekranach dotykowych zoom robi się szczypnięciem — przyciski +/- tylko zasłaniają mapę */
+@media (pointer: coarse) {
+  .leaflet-control-zoom { display: none; }
 }
 
-/* Na stronie trasy (fullscreen map) — przesuń zoom pod prawy panel */
-.route-page-map .leaflet-top.leaflet-right {
-  top: 52px;
-  right: 8px;
+/* Strona główna: tablica odjazdów — godzina „przeskakuje” przy zmianie ETA (jedyny autorski ruch strony). */
+@keyframes board-flip {
+  0% { transform: perspective(300px) rotateX(-90deg); opacity: 0; }
+  60% { transform: perspective(300px) rotateX(12deg); opacity: 1; }
+  100% { transform: perspective(300px) rotateX(0); opacity: 1; }
 }
-.route-page-map .leaflet-top.leaflet-left {
-  top: 52px;
+.board-flip { display: inline-block; transform-origin: 50% 100%; animation: board-flip 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .board-flip { animation: none; }
 }
 
-@layer components {
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-semibold text-sm
-           transition-all duration-150 select-none
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 focus-visible:ring-offset-2
-           active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none;
-  }
-  .btn-primary {
-    @apply bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-glow
-           hover:from-brand-600 hover:to-brand-700;
-  }
-  .btn-secondary {
-    @apply bg-white text-slate-700 border border-slate-200 shadow-soft
-           hover:bg-slate-50 hover:border-slate-300;
-  }
-  .btn-danger {
-    @apply bg-gradient-to-b from-red-500 to-red-600 text-white shadow-sm hover:from-red-600 hover:to-red-700;
-  }
-  .btn-ghost {
-    @apply bg-transparent text-slate-600 hover:bg-slate-100 shadow-none;
-  }
+/* Napis aktu sceny 3D: wjeżdża przy zmianie aktu. */
+@keyframes stage-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+.stage-in { animation: stage-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
-  .input {
-    @apply w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900
-           placeholder:text-slate-400 shadow-soft transition-all
-           focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-400;
-  }
-  .label {
-    @apply block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5;
-  }
-  .card {
-    @apply bg-white rounded-2xl shadow-card border border-slate-200/70;
-  }
+/* Odsłanianie sekcji (klasy dodaje Reveal dopiero po zamontowaniu; domyślnie treść jest widoczna). */
+.reveal-hidden { opacity: 0; transform: translateY(32px) scale(0.985); }
+.reveal-in {
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms);
+}
 
-  .badge {
-    @apply inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full ring-1 ring-inset;
-  }
-  .badge-nowe        { @apply bg-blue-50 text-blue-700 ring-blue-600/20; }
-  .badge-w_trasie    { @apply bg-amber-50 text-amber-700 ring-amber-600/20; }
-  .badge-dostarczone { @apply bg-emerald-50 text-emerald-700 ring-emerald-600/20; }
-  .badge-anulowane   { @apply bg-slate-100 text-slate-500 ring-slate-500/20; }
-
-  /* Statusy zaplanowanych tras */
-  .badge-zaplanowana  { @apply bg-blue-50 text-blue-700 ring-blue-600/20; }
-  .badge-w_realizacji { @apply bg-amber-50 text-amber-700 ring-amber-600/20; }
-  .badge-zakonczona   { @apply bg-emerald-50 text-emerald-700 ring-emerald-600/20; }
-  .badge-anulowana    { @apply bg-slate-100 text-slate-500 ring-slate-500/20; }
-
-  /* Strona integracji API (/integracja) */
-  .inline-code {
-    @apply bg-slate-100 text-brand-700 px-1.5 py-0.5 rounded-md text-[0.85em] font-mono;
-  }
-  .link {
-    @apply text-brand-600 underline decoration-brand-300 underline-offset-2 hover:text-brand-700;
-  }
-  .prose-integration {
-    @apply text-[15px] leading-relaxed text-slate-600;
-  }
-  .prose-integration code { @apply bg-slate-100 text-brand-700 px-1.5 py-0.5 rounded-md text-[0.85em] font-mono; }
-  .prose-integration strong { @apply text-slate-800 font-semibold; }
-  .prose-integration ul { @apply my-2 space-y-1; }
+/* Klapka tablicy odjazdów (split-flap): dwie połówki + opadająca góra i wschodząca dół. */
+.flap {
+  position: relative; display: inline-block; width: 0.66em; height: 1.18em; margin-right: 0.05em;
+  perspective: 420px; border-radius: 0.09em; background: #1c1c1c; vertical-align: middle;
+}
+.flap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: #000; transform: translateY(-1px); z-index: 6; }
+.flap-half { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: #1c1c1c; backface-visibility: hidden; }
+.flap-top { top: 0; border-radius: 0.09em 0.09em 0 0; transform-origin: 50% 100%; }
+.flap-bottom { bottom: 0; border-radius: 0 0 0.09em 0.09em; transform-origin: 50% 0; }
+.flap-half i { position: absolute; left: 0; right: 0; height: 200%; display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 1; }
+.flap-top i { top: 0; }
+.flap-bottom i { top: -100%; }
+.flap-fall { z-index: 4; animation: flap-fall 0.2s ease-in both; }
+.flap-rise { z-index: 5; animation: flap-rise 0.22s ease-out 0.2s both; }
+@keyframes flap-fall { from { transform: rotateX(0); } to { transform: rotateX(-90deg); } }
+@keyframes flap-rise { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-hidden { opacity: 1; transform: none; }
+  .flap-fall, .flap-rise { animation: none; }
+  .stage-in { animation: none; }
 }

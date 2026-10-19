@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- TODO: zamień adres na produkcyjny -->
+  <url><loc>https://TWOJA-DOMENA/</loc></url>
+  <url><loc>https://TWOJA-DOMENA/integracja</loc></url>
+  <url><loc>https://TWOJA-DOMENA/login</loc></url>
+  <url><loc>https://TWOJA-DOMENA/register</loc></url>
+</urlset>

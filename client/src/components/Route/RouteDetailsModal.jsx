@@ -1,42 +1,75 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  X, Navigation, Share2, MessageCircle, ClipboardCheck, Check,
-  Truck, UserRound, Calendar, Banknote, AlertTriangle,
+  Navigation, Share2, MessageCircle, ClipboardCheck, Check, ChevronDown,
+  Truck, UserRound, Calendar, Banknote, Timer,
 } from 'lucide-react';
 import RouteMap from '../Map/RouteMap.jsx';
 import RouteTrackingMap from '../Map/RouteTrackingMap.jsx';
 import RouteTrackingInfo from './RouteTrackingInfo.jsx';
+import RouteSummaryLine from './RouteSummaryLine.jsx';
+import { Modal } from '../ui/Modal.jsx';
+import { RouteStatusBadge } from '../ui/Status.jsx';
+import Plate from '../ui/Plate.jsx';
+import { StationNode } from './RouteStopsList.jsx';
+import StopProof from './StopProof.jsx';
+import { api } from '../../lib/api.js';
 import { buildRouteStages, formatAddress } from '../../lib/googleMapsLink.js';
 import { buildShareText } from '../../lib/routeShare.js';
-import { ROUTE_STATUS_LABEL } from '../../lib/routeStatus.js';
-import { useAuth } from '../../context/AuthContext.jsx';
-import { isPremium } from '../../lib/plan.js';
+import { stopNavUrl, getNavApp } from '../../lib/navigation.js';
+import { formatClock, formatDistance, formatDuration, formatMinutes } from '../../lib/format.js';
+import { plural } from '../../lib/pl.js';
+import { useRouteTrack } from '../../lib/useRouteTrack.js';
+import { useCompany } from '../../context/CompanyContext.jsx';
 
 export default function RouteDetailsModal({ route, onClose }) {
-  const { user } = useAuth();
+  const { premium } = useCompany();
   const [completedStages, setCompletedStages] = useState([]);
   const [shareStatus, setShareStatus] = useState('idle');
+  // Lista tras jest „chuda” (bez geometrii) — pełne dane trasy dociągamy przy otwarciu.
+  const [full, setFull] = useState(null);
+
+  useEffect(() => {
+    setFull(null);
+    if (!route?.id) return undefined;
+    let cancelled = false;
+    api.get(`/routes/${route.id}`)
+      .then((r) => { if (!cancelled) setFull(r.data); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [route?.id]);
+
+  const data = full || route;
 
   // RouteMap i listy wymagają pola `id` — snapshoty mają tylko `orderId`
   const stops = useMemo(
-    () => (route?.stops || []).map((s, i) => ({ ...s, id: s.orderId || `stop-${i}` })),
-    [route],
+    () => (data?.stops || []).map((s, i) => ({ ...s, id: s.orderId || `stop-${i}` })),
+    [data],
   );
   const stages = useMemo(
-    () => buildRouteStages(stops, { origin: route?.startPoint }),
-    [stops, route?.startPoint],
+    () => buildRouteStages(stops, {
+      origin: data?.startPoint,
+      returnTo: data?.returnToBase ? data?.startPoint : null,
+    }),
+    [stops, data?.startPoint, data?.returnToBase],
   );
   const isMultiStage = stages.length > 1;
+  const showReturn = !!data?.returnToBase && !!data?.startPoint;
 
   const shareText = useMemo(
     () => buildShareText(stages, stops, {
-      title: route?.title,
-      driverName: route?.driver?.fullName || route?.driver?.email,
+      title: data?.title,
+      driverName: data?.driver?.fullName || data?.driver?.email,
     }),
-    [stages, stops, route],
+    [stages, stops, data],
   );
 
+  const live = !!(data?.driver && data?.status === 'w_realizacji');
+  // Jedno odpytywanie dla mapy i panelu (co 15 s, pauza gdy karta ukryta).
+  const track = useRouteTrack(data?.id, { enabled: live && premium, intervalMs: 15000 });
+
   if (!route) return null;
+
+  const nextIdx = stages.findIndex((_, i) => !completedStages.includes(i));
 
   function openStage(index) {
     const stage = stages[index];
@@ -45,165 +78,228 @@ export default function RouteDetailsModal({ route, onClose }) {
     if (!completedStages.includes(index)) setCompletedStages((p) => [...p, index]);
   }
   function openNextStage() {
-    const next = stages.findIndex((_, i) => !completedStages.includes(i));
-    openStage(next === -1 ? 0 : next);
+    openStage(nextIdx === -1 ? 0 : nextIdx);
   }
 
   async function handleShare() {
     if (!stops.length) return;
     if (navigator.share) {
-      try { await navigator.share({ title: route.title, text: shareText }); } catch {}
+      try { await navigator.share({ title: data.title, text: shareText }); } catch { /* anulowane */ }
     } else {
-      await navigator.clipboard.writeText(shareText);
-      setShareStatus('copied');
-      setTimeout(() => setShareStatus('idle'), 2500);
+      try {
+        await navigator.clipboard.writeText(shareText);
+        setShareStatus('copied');
+        setTimeout(() => setShareStatus('idle'), 2500);
+      } catch { /* brak dostępu do schowka */ }
     }
   }
   function handleWhatsApp() {
     window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener');
   }
 
+  const dwell = (stop) => (stop.arrivedAt && stop.completedAt
+    ? Math.max(0, Math.round((new Date(stop.completedAt) - new Date(stop.arrivedAt)) / 1000))
+    : null);
+
   return (
-    <div className="fixed inset-0 z-[1100] flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
-      onClick={onClose}>
-      <div className="card max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}>
-
-        {/* Nagłówek */}
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-100 shrink-0">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="font-bold text-slate-900 text-lg leading-tight truncate">{route.title}</h2>
-              <span className={`badge badge-${route.status}`}>{ROUTE_STATUS_LABEL[route.status]}</span>
-            </div>
-            <div className="flex items-center gap-4 mt-1 text-xs text-slate-500 flex-wrap">
-              {route.vehicle && (
-                <span className="flex items-center gap-1"><Truck size={12} /> {route.vehicle.name} ({route.vehicle.plate})</span>
-              )}
-              {route.driver && (
-                <span className="flex items-center gap-1"><UserRound size={12} /> {route.driver.fullName || route.driver.email}</span>
-              )}
-              {route.plannedDate && (
-                <span className="flex items-center gap-1"><Calendar size={12} /> {new Date(route.plannedDate).toLocaleDateString('pl-PL')}</span>
-              )}
-              {route.totalAmount > 0 && (
-                <span className="flex items-center gap-1"><Banknote size={12} /> {route.totalAmount.toLocaleString('pl-PL')} zł</span>
-              )}
-            </div>
-          </div>
-          {stops.length > 0 && (
-            <button onClick={openNextStage} className="btn btn-primary text-xs py-2 px-3 shrink-0">
-              <Navigation size={14} />
-              {isMultiStage
-                ? `Etap ${(stages.findIndex((_, i) => !completedStages.includes(i)) + 1) || 1}/${stages.length}`
-                : 'Nawiguj'}
-            </button>
-          )}
-          <button onClick={onClose} className="btn btn-ghost p-1.5 text-slate-400 shrink-0">
-            <X size={18} />
+    <Modal
+      onClose={onClose}
+      title={data.title}
+      size="xl"
+      footer={
+        <>
+          <button onClick={handleShare} className="btn btn-secondary flex-1 sm:flex-none">
+            {shareStatus === 'copied'
+              ? <><ClipboardCheck size={16} className="text-green-600" /> Skopiowano</>
+              : <><Share2 size={16} /> Udostępnij</>}
           </button>
-        </div>
-
-        {/* Mapa */}
-        <div className="h-64 md:h-80 shrink-0 border-b border-slate-100">
-          {route.driver && route.status === 'w_realizacji' && isPremium(user?.companyPlan) ? (
-            <RouteTrackingMap route={{ ...route, stops }} autoRefreshMs={15000} />
-          ) : (
-            <RouteMap
-              stops={stops}
-              startPoint={route.startPoint}
-              routeCoordinates={route.plannedRouteCoordinates}
-              backgroundOrders={[]}
-            />
-          )}
-        </div>
-
-        {/* Śledzenie kierowcy (gdy przypisany i trasa aktywna) */}
-        {route.driver && route.status === 'w_realizacji' && (
-          <div className="px-5 pt-4 shrink-0">
-            <RouteTrackingInfo
-              routeId={route.id}
-              autoRefreshMs={isPremium(user?.companyPlan) ? 15000 : 0}
-              locked={!isPremium(user?.companyPlan)}
-            />
-          </div>
+          <button onClick={handleWhatsApp} className="btn border-[#25D366] bg-[#25D366] text-[#0b2a16] hover:brightness-95 flex-1 sm:flex-none">
+            <MessageCircle size={16} /> WhatsApp
+          </button>
+        </>
+      }
+    >
+      {/* Meta + nawigacja */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-5 py-3.5">
+        <RouteStatusBadge status={data.status} />
+        {data.vehicle && (
+          <span className="flex items-center gap-2 text-xs font-bold text-slate-600">
+            <Truck size={14} /> {data.vehicle.name} <Plate value={data.vehicle.plate} />
+          </span>
         )}
-
-        {/* Etapy (multi-stage) */}
-        {isMultiStage && (
-          <div className="px-5 pt-4 shrink-0 space-y-2">
-            <div className="flex items-start gap-2 p-2.5 bg-yellow-50 text-yellow-800 text-xs rounded-xl border border-yellow-200">
-              <AlertTriangle size={13} className="mt-0.5 shrink-0" />
-              <span>Podzielono na <b>{stages.length} etapy</b> (limit Google Maps: 10 pkt/link)</span>
-            </div>
-            <div className="grid sm:grid-cols-2 gap-1.5">
-              {stages.map((stage, idx) => {
-                const isDone = completedStages.includes(idx);
-                const isNext = !isDone && stages.findIndex((_, i) => !completedStages.includes(i)) === idx;
-                return (
-                  <button key={idx} onClick={() => openStage(idx)}
-                    className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left text-sm transition-colors ${
-                      isNext ? 'bg-brand-600 text-white border-brand-600 hover:bg-brand-700' :
-                      isDone ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100' :
-                               'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}>
-                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                      isNext ? 'bg-white text-brand-700' : isDone ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-600'
-                    }`}>
-                      {isDone ? <Check size={12} /> : idx + 1}
-                    </span>
-                    <span className="font-medium">Etap {idx + 1}</span>
-                    <span className={`text-xs ${isNext ? 'text-white/70' : 'opacity-60'}`}>({stage.stops.length} pkt)</span>
-                    <Navigation size={12} className="ml-auto shrink-0" />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+        {data.driver && (
+          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+            <UserRound size={14} /> {data.driver.fullName || data.driver.email}
+          </span>
         )}
+        {data.plannedDate && (
+          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+            <Calendar size={14} />
+            <span className="tabular-nums">{new Date(data.plannedDate).toLocaleDateString('pl-PL')}</span>
+          </span>
+        )}
+        {data.totalAmount > 0 && (
+          <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600">
+            <Banknote size={14} />
+            <span className="num num-sm">{data.totalAmount.toLocaleString('pl-PL')} zł</span>
+          </span>
+        )}
+        {stops.length > 0 && (
+          <button onClick={openNextStage} className="btn btn-primary btn-sm ml-auto" title="Otwórz w Google Maps">
+            <Navigation size={15} />
+            {isMultiStage ? `Etap ${(nextIdx === -1 ? 0 : nextIdx) + 1}/${stages.length}` : 'Nawiguj'}
+          </button>
+        )}
+      </div>
 
-        {/* Lista przystanków */}
-        <div className="flex-1 overflow-y-auto p-5">
-          <p className="label">Przystanki ({stops.length})</p>
-          <ul className="space-y-2">
-            {stops.map((stop, idx) => {
-              const name = [stop.firstName, stop.lastName].filter(Boolean).join(' ');
+      <RouteSummaryLine route={data} className="px-5 pb-3.5" />
+
+      {/* Mapa */}
+      <div className="h-64 border-y border-slate-200 md:h-80">
+        {live && premium ? (
+          <RouteTrackingMap route={{ ...data, stops }} trackData={track.data} />
+        ) : (
+          <RouteMap
+            stops={stops}
+            startPoint={data.startPoint}
+            routeCoordinates={data.plannedRouteCoordinates || []}
+            backgroundOrders={[]}
+            interactive={false}
+          />
+        )}
+      </div>
+
+      {/* Śledzenie kierowcy */}
+      {live && (
+        <div className="px-5 pt-4">
+          <RouteTrackingInfo
+            data={track.data}
+            loading={track.loading}
+            error={track.error}
+            onReload={track.reload}
+            locked={!premium || track.locked}
+          />
+        </div>
+      )}
+
+      {/* Etapy w Google Maps (dodatek — trasa w aplikacji nie ma limitu przystanków) */}
+      {isMultiStage && (
+        <details className="px-5 pt-4 [&_summary::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-[36px] cursor-pointer list-none items-center gap-2 text-xs font-bold text-slate-600">
+            <Navigation size={14} className="shrink-0" />
+            <span className="flex-1">Podgląd w Google Maps: {stages.length} {plural(stages.length, 'etap', 'etapy', 'etapów')}</span>
+            <ChevronDown size={14} className="shrink-0" />
+          </summary>
+          <p className="mt-2 text-xs leading-snug text-slate-500">
+            Google Maps przyjmuje maksymalnie 10 punktów w jednym linku, dlatego podgląd jest podzielony na etapy.
+            Kierowca w aplikacji nawiguje do każdego przystanku po kolei — bez limitu.
+          </p>
+          <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+            {stages.map((stage, idx) => {
+              const isDone = completedStages.includes(idx);
+              const isNext = idx === nextIdx;
               return (
-                <li key={idx} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200/70 bg-white">
-                  <span className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold shrink-0 text-white ${
-                    idx === 0 ? 'bg-emerald-600' : idx === stops.length - 1 ? 'bg-red-600' : 'bg-brand-600'
-                  }`}>
-                    {idx + 1}
+                <button
+                  key={idx}
+                  onClick={() => openStage(idx)}
+                  className={`flex min-h-[44px] items-center gap-2.5 rounded-lg border-2 px-3 text-left text-sm font-bold transition-colors ${
+                    isNext
+                      ? 'border-ink bg-signal text-[#121212]'
+                      : isDone
+                        ? 'border-green-200 bg-green-50 text-green-800'
+                        : 'border-slate-200 bg-surface text-slate-700 hover:border-slate-400'
+                  }`}
+                >
+                  <span
+                    className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-extrabold ${
+                      isNext ? 'bg-[#121212] text-signal' : isDone ? 'bg-success text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {isDone ? <Check size={13} strokeWidth={3} /> : idx + 1}
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-sm truncate">{stop.title}{name ? ` — ${name}` : ''}</p>
-                    <p className="text-xs text-slate-500 truncate">{formatAddress(stop) || '(brak adresu)'}</p>
-                  </div>
-                  {stop.phone && (
-                    <a href={`tel:${stop.phone.replace(/\s/g, '')}`}
-                      className="text-xs text-brand-600 hover:underline shrink-0">
-                      {stop.phone}
-                    </a>
-                  )}
-                </li>
+                  Etap {idx + 1}
+                  <span className="text-xs font-semibold opacity-70">(przystanki {stage.from}–{stage.to}{stage.returnsToBase ? ' + powrót' : ''})</span>
+                  <Navigation size={14} className="ml-auto shrink-0" />
+                </button>
               );
             })}
-          </ul>
-        </div>
+          </div>
+        </details>
+      )}
 
-        {/* Stopka udostępniania */}
-        <div className="flex gap-2 px-5 py-4 border-t border-slate-100 bg-slate-50/60 shrink-0">
-          <button onClick={handleShare} className="btn btn-secondary text-sm flex-1 justify-center">
-            {shareStatus === 'copied'
-              ? <><ClipboardCheck size={14} className="text-emerald-600" /> Skopiowano</>
-              : <><Share2 size={14} /> Udostępnij</>}
-          </button>
-          <button onClick={handleWhatsApp}
-            className="btn text-sm px-4 bg-[#25D366] hover:bg-[#1ebe5d] text-white border-0">
-            <MessageCircle size={14} /> WhatsApp
-          </button>
-        </div>
+      {/* Przystanki jako schemat linii */}
+      <div className="p-5">
+        <p className="label">Przystanki ({stops.length})</p>
+        <ul className="overflow-hidden rounded-lg border border-slate-200">
+          {stops.map((stop, idx) => {
+            const name = [stop.firstName, stop.lastName].filter(Boolean).join(' ');
+            const stay = dwell(stop);
+            const navUrl = stopNavUrl(stop, getNavApp());
+            return (
+              <li key={idx} className="flex items-stretch border-b border-slate-200 bg-surface last:border-b-0">
+                <StationNode label={idx + 1} first={idx === 0} last={idx === stops.length - 1 && !showReturn} />
+                <div className="min-w-0 flex-1 py-2.5 pr-3">
+                  <p className="truncate text-sm font-bold text-ink">{stop.title}{name ? ` — ${name}` : ''}</p>
+                  <p className="truncate text-xs text-slate-500">{formatAddress(stop) || '(brak adresu)'}</p>
+                  {(stop.plannedArrivalAt || stop.serviceMinutes != null || stop.completedAt) && (
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-600">
+                      {stop.plannedArrivalAt && (
+                        <span title="Planowany przyjazd (szacunek)">plan <span className="num num-sm text-ink">~{formatClock(stop.plannedArrivalAt)}</span></span>
+                      )}
+                      {stop.serviceMinutes != null && (
+                        <span className="inline-flex items-center gap-1"><Timer size={12} className="text-slate-400" />{formatMinutes(stop.serviceMinutes)} na miejscu</span>
+                      )}
+                      {stop.completedAt && (
+                        <span className="inline-flex items-center gap-1 font-bold text-green-700">
+                          <Check size={12} strokeWidth={3} /> <span className="num num-sm">{formatClock(stop.completedAt)}</span>
+                          {stay != null && <span className="font-normal text-slate-500">(na miejscu {formatDuration(stay)})</span>}
+                        </span>
+                      )}
+                    </p>
+                  )}
+                  <StopProof routeId={data.id} stopIndex={idx} stop={stop} />
+                </div>
+                {navUrl && (
+                  <a
+                    href={navUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="grid w-9 shrink-0 place-items-center text-slate-400 hover:text-ink"
+                    title="Nawiguj do tego przystanku"
+                    aria-label={`Nawiguj do przystanku ${idx + 1}`}
+                  >
+                    <Navigation size={16} />
+                  </a>
+                )}
+                {stop.phone && (
+                  <a
+                    href={`tel:${stop.phone.replace(/\s/g, '')}`}
+                    className="link flex shrink-0 items-center pr-3 text-xs font-bold tabular-nums"
+                  >
+                    {stop.phone}
+                  </a>
+                )}
+              </li>
+            );
+          })}
+          {showReturn && (
+            <li className="flex items-stretch bg-slate-50">
+              <StationNode variant="hq" last />
+              <div className="min-w-0 flex-1 py-2.5 pr-3">
+                <p className="truncate text-sm font-bold text-ink">Powrót do siedziby</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-slate-600">
+                  {data.plannedEndAt && (
+                    <span title="Planowany powrót (szacunek)">plan <span className="num num-sm text-ink">~{formatClock(data.plannedEndAt)}</span></span>
+                  )}
+                  {data.returnLegDurationSec > 0 && (
+                    <span>dojazd {formatDuration(data.returnLegDurationSec)}{data.returnLegDistanceMeters > 0 ? ` · ${formatDistance(data.returnLegDistanceMeters)}` : ''}</span>
+                  )}
+                </p>
+              </div>
+            </li>
+          )}
+        </ul>
       </div>
-    </div>
+    </Modal>
   );
 }

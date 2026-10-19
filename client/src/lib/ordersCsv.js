@@ -20,6 +20,7 @@ export const CSV_COLUMNS = [
   { header: 'Status', field: 'status' },
   { header: 'Szczegóły', field: 'details' },
   { header: 'Kwota', field: 'amount' },
+  { header: 'Czas na miejscu (min)', field: 'serviceMinutes' },
   { header: 'Szerokość (lat)', field: 'lat' },
   { header: 'Długość (lng)', field: 'lng' },
 ];
@@ -100,6 +101,15 @@ function normalizeRow(raw, headerMap, index) {
     o.amount = isFinite(amt) ? amt : null;
   } else {
     o.amount = null;
+  }
+
+  // Czas na miejscu w minutach (opcjonalny, 0–600)
+  if (o.serviceMinutes !== undefined && o.serviceMinutes !== '') {
+    const minutes = parseInt(o.serviceMinutes, 10);
+    if (Number.isFinite(minutes) && minutes >= 0 && minutes <= 600) o.serviceMinutes = minutes;
+    else errors.push('nieprawidłowy czas na miejscu (0–600 min)');
+  } else {
+    delete o.serviceMinutes;
   }
 
   // Współrzędne (opcjonalne)

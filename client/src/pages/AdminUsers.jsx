@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Users, Plus, Trash2, X, Loader2 } from 'lucide-react';
+import { Plus, Trash2, X, Loader2 } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { plural } from '../lib/pl.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import PageHeader from '../components/ui/PageHeader.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
+import { EmptyDriversArt } from '../components/ui/Illustrations.jsx';
 
 const EMPTY_FORM = { email: '', password: '', fullName: '' };
+const ROLE_LABEL = { superadmin: 'Super Admin', admin: 'Admin', user: 'Użytkownik' };
 
 export default function AdminUsers() {
   const { user: me } = useAuth();
@@ -71,113 +76,129 @@ export default function AdminUsers() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto p-4 space-y-4">
-      {/* Nagłówek */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-3">
-          <span className="grid place-items-center w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-glow">
-            <Users size={20} />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold leading-tight">Użytkownicy</h1>
-            <p className="text-sm text-slate-500">
-              {users.length} {users.length === 1 ? 'użytkownik' : users.length < 5 && users.length > 0 ? 'użytkowników' : 'użytkowników'}
-            </p>
-          </div>
-        </div>
-        <button onClick={openAdd} className="btn btn-primary">
-          <Plus size={16} /> Dodaj użytkownika
-        </button>
-      </div>
+    <div className="mx-auto max-w-6xl px-4 pb-8 pt-5 sm:px-6 lg:pt-7">
+      <PageHeader
+        title="Użytkownicy"
+        subtitle={loading ? 'Ładowanie…' : `${users.length} ${plural(users.length, 'użytkownik', 'użytkownicy', 'użytkowników')} w firmie`}
+        actions={
+          <button onClick={openAdd} className="btn btn-primary">
+            <Plus size={17} strokeWidth={2.6} /> Dodaj użytkownika
+          </button>
+        }
+      />
 
       {error && !showForm && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>
+        <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-700">
+          {error}
+        </div>
       )}
 
       {/* Formularz dodawania */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="card p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-slate-900">Nowy użytkownik</h2>
-            <button type="button" onClick={closeForm} className="btn btn-ghost p-1.5 text-slate-400">
-              <X size={16} />
+        <form onSubmit={handleSubmit} className="card mb-5 overflow-hidden">
+          <div className="flex items-center justify-between bg-ink px-4 py-3 text-surface">
+            <h2 className="font-extrabold">Nowy użytkownik</h2>
+            <button type="button" onClick={closeForm} className="grid h-8 w-8 place-items-center rounded-md hover:bg-surface/15" aria-label="Zamknij formularz">
+              <X size={17} />
             </button>
           </div>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <div className="sm:col-span-2">
-              <label className="label">Email *</label>
-              <input type="email" className="input" value={form.email} autoFocus
-                placeholder="jan.kowalski@firma.pl"
-                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+          <div className="space-y-4 p-4 sm:p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="us-email">Email *</label>
+                <input
+                  id="us-email" type="email" className="input" value={form.email} autoFocus
+                  placeholder="jan.kowalski@firma.pl"
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="us-name">Imię i nazwisko</label>
+                <input
+                  id="us-name" className="input" value={form.fullName}
+                  placeholder="Jan Kowalski"
+                  onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="us-pass">Hasło *</label>
+                <input
+                  id="us-pass" type="password" className="input" value={form.password}
+                  placeholder="min. 6 znaków" autoComplete="new-password"
+                  onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                />
+              </div>
             </div>
-            <div>
-              <label className="label">Imię i nazwisko</label>
-              <input className="input" value={form.fullName}
-                placeholder="Jan Kowalski"
-                onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))} />
+            <p className="text-xs text-slate-500">Nowy użytkownik zostanie dodany do Twojej firmy z rolą „user”.</p>
+            {error && <p role="alert" className="text-sm font-semibold text-red-600">{error}</p>}
+            <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+              <button type="button" onClick={closeForm} className="btn btn-secondary">Anuluj</button>
+              <button type="submit" disabled={saving} className="btn btn-primary">
+                {saving && <Loader2 size={16} className="animate-spin" />}
+                Dodaj użytkownika
+              </button>
             </div>
-            <div>
-              <label className="label">Hasło *</label>
-              <input type="password" className="input" value={form.password}
-                placeholder="min. 6 znaków"
-                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />
-            </div>
-          </div>
-          <p className="text-xs text-slate-500">
-            Nowy użytkownik zostanie dodany do Twojej firmy z rolą „user".
-          </p>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={closeForm} className="btn btn-secondary">Anuluj</button>
-            <button type="submit" disabled={saving} className="btn btn-primary">
-              {saving && <Loader2 size={15} className="animate-spin" />}
-              Dodaj użytkownika
-            </button>
           </div>
         </form>
       )}
 
       {/* Lista użytkowników */}
       <div className="card overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-100">
-            <tr>
-              <th className="text-left p-3">Email</th>
-              <th className="text-left p-3">Imię i nazwisko</th>
-              <th className="text-left p-3">Rola</th>
-              <th className="text-left p-3">Założone</th>
-              <th className="p-3 w-10"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={5} className="p-4 text-slate-500">Ładowanie...</td></tr>
-            ) : users.length === 0 ? (
-              <tr><td colSpan={5} className="p-4 text-slate-500">Brak użytkowników.</td></tr>
-            ) : (
-              users.map((u) => (
-                <tr key={u.id} className="border-t border-slate-200">
-                  <td className="p-3">{u.email}</td>
-                  <td className="p-3">{u.fullName || '-'}</td>
-                  <td className="p-3">
-                    <span className={`badge ${u.role === 'admin' ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
-                      {u.role}
-                    </span>
-                  </td>
-                  <td className="p-3 text-slate-500">{new Date(u.createdAt).toLocaleDateString('pl-PL')}</td>
-                  <td className="p-3">
-                    {u.role === 'user' && u.id !== me?.id && (
-                      <button onClick={() => handleDelete(u)} title="Usuń"
-                        className="btn btn-ghost p-1.5 text-slate-400 hover:text-red-600">
-                        <Trash2 size={15} />
-                      </button>
-                    )}
-                  </td>
+        {loading ? (
+          <div className="space-y-px p-3" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-12 w-full" />)}
+          </div>
+        ) : users.length === 0 ? (
+          <EmptyState art={EmptyDriversArt} title="Brak użytkowników" text="Dodaj pierwszego użytkownika firmy." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-sm">
+              <thead>
+                <tr className="bg-rail text-left text-white">
+                  <th className="col-head px-4 py-2.5 font-extrabold">Użytkownik</th>
+                  <th className="col-head px-4 py-2.5 font-extrabold">Rola</th>
+                  <th className="col-head px-4 py-2.5 font-extrabold">Założone</th>
+                  <th className="w-12 px-4 py-2.5"><span className="sr-only">Akcje</span></th>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u.id} className="border-b border-slate-200 last:border-b-0 hover:bg-slate-50">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-[#121212] bg-signal text-sm font-extrabold text-[#121212]" aria-hidden="true">
+                          {(u.fullName || u.email).charAt(0).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-ink">{u.fullName || '—'}</p>
+                          <p className="truncate text-xs text-slate-500">{u.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`badge badge-plain ${u.role === 'admin' || u.role === 'superadmin' ? 'border-ink bg-signal text-[#121212]' : ''}`}>
+                        {ROLE_LABEL[u.role] || u.role}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 tabular-nums text-slate-500">{new Date(u.createdAt).toLocaleDateString('pl-PL')}</td>
+                    <td className="px-4 py-3">
+                      {u.role === 'user' && u.id !== me?.id && (
+                        <button
+                          onClick={() => handleDelete(u)}
+                          title="Usuń"
+                          aria-label={`Usuń użytkownika ${u.email}`}
+                          className="btn btn-ghost btn-icon btn-sm hover:text-danger"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

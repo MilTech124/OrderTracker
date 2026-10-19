@@ -6,12 +6,17 @@ export const STATUS_LABEL = {
   anulowane: 'Anulowane',
 };
 
+// Kolory statusów — te same, co kwadraciki znaczników (.badge-*) w index.css.
 export const STATUS_COLOR = {
-  nowe: '#3b82f6',        // blue
-  w_trakcie: '#f59e0b',   // amber
-  w_trasie: '#eab308',    // yellow
-  dostarczone: '#22c55e', // green
-  anulowane: '#94a3b8',   // slate
+  nowe: '#2f6fde',        // niebieski
+  w_trakcie: '#e58a00',   // pomarańcz
+  w_trasie: '#0b8a7b',    // morski (w ruchu)
+  dostarczone: '#1e9e55', // zieleń
+  anulowane: '#8a8d84',   // szary
 };
 
 export const STATUS_LIST = ['nowe', 'w_trakcie', 'w_trasie', 'dostarczone', 'anulowane'];
+
+// Statusy zamknięte: zamówienie jest załatwione (nie liczy się do pilności).
+export const CLOSED_STATUSES = ['dostarczone', 'anulowane'];
+export const isClosed = (status) => CLOSED_STATUSES.includes(status);

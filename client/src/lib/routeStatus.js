@@ -8,10 +8,10 @@ export const ROUTE_STATUS_LABEL = {
 export const ROUTE_STATUS_LIST = ['zaplanowana', 'w_realizacji', 'zakonczona', 'anulowana'];
 
 export const ROUTE_STATUS_COLOR = {
-  zaplanowana: '#3b82f6',   // blue
-  w_realizacji: '#eab308',  // yellow
-  zakonczona: '#22c55e',    // green
-  anulowana: '#94a3b8',     // slate
+  zaplanowana: '#2f6fde',   // niebieski
+  w_realizacji: '#e58a00',  // pomarańcz
+  zakonczona: '#1e9e55',    // zieleń
+  anulowana: '#8a8d84',     // szary
 };
 
 // Dozwolone przejścia statusów (zgodnie z backendem)
