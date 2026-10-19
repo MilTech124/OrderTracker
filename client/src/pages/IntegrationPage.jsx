@@ -230,13 +230,9 @@ export default function IntegrationPage() {
                   POST
                 </span>
                 <code className="text-sm text-slate-700 font-mono break-all">
-                  https://TWOJA-DOMENA/api/integration/orders
+                  https://www.ordertracker.eu/api/integration/orders
                 </code>
               </div>
-              <p className="text-xs text-slate-500 mt-1">
-                Zastąp <code className="inline-code">TWOJA-DOMENA</code> adresem, pod którym
-                działa Twój Order-tracker.
-              </p>
             </div>
 
             <p className="font-semibold text-slate-800 mt-4 mb-1">Wymagane nagłówki:</p>
@@ -400,14 +396,14 @@ export default function IntegrationPage() {
           {/* ── 7. Przykłady ────────────────────────────────────────────────── */}
           <Section id="przyklady" icon={Code2} title="Przykłady kodu">
             <p className="leading-relaxed">
-              Podstaw <code className="inline-code">TWOJA_DOMENA</code> i{' '}
-              <code className="inline-code">otk_...</code> swoimi danymi.
+              Podstaw w przykładach swój klucz{' '}
+              <code className="inline-code">otk_...</code>.
             </p>
 
             <p className="font-semibold text-slate-800 mt-5 mb-1 flex items-center gap-2">
               <Terminal size={15} /> cURL
             </p>
-            <CodeBlock lang="bash">{`curl -X POST https://TWOJA_DOMENA/api/integration/orders \\
+            <CodeBlock lang="bash">{`curl -X POST https://www.ordertracker.eu/api/integration/orders \\
   -H "X-Api-Key: otk_TWOJ_KLUCZ" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -438,7 +434,7 @@ $payload = [
   'amount'       => 149.90,
 ];
 
-$ch = curl_init('https://TWOJA_DOMENA/api/integration/orders');
+$ch = curl_init('https://www.ordertracker.eu/api/integration/orders');
 curl_setopt_array($ch, [
   CURLOPT_POST           => true,
   CURLOPT_POSTFIELDS     => json_encode($payload),
@@ -464,7 +460,7 @@ if ($code === 201) {
             <p className="font-semibold text-slate-800 mt-5 mb-1 flex items-center gap-2">
               <Code2 size={15} /> JavaScript (fetch)
             </p>
-            <CodeBlock lang="javascript">{`const res = await fetch('https://TWOJA_DOMENA/api/integration/orders', {
+            <CodeBlock lang="javascript">{`const res = await fetch('https://www.ordertracker.eu/api/integration/orders', {
   method: 'POST',
   headers: {
     'X-Api-Key': 'otk_TWOJ_KLUCZ',
@@ -491,7 +487,7 @@ if (res.ok) {
             <CodeBlock lang="python">{`import requests
 
 resp = requests.post(
-    "https://TWOJA_DOMENA/api/integration/orders",
+    "https://www.ordertracker.eu/api/integration/orders",
     json={
         "title": "ZAM/2026/1234",
         "city": "Warszawa",

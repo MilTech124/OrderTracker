@@ -4,3 +4,5 @@ Disallow: /admin
 Disallow: /superadmin
 Disallow: /driver
 Disallow: /api
+
+Sitemap: https://www.ordertracker.eu/sitemap.xml

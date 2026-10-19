@@ -72,10 +72,8 @@ działać natychmiast).
 
 | Metoda | URL |
 |--------|-----|
-| `POST` | `https://TWOJA-DOMENA/api/integration/orders` |
+| `POST` | `https://www.ordertracker.eu/api/integration/orders` |
 
-Zastąp `TWOJA-DOMENA` adresem, pod którym działa Twój Order-tracker
-(np. `https://orders.mojafirma.pl/api/integration/orders`).
 
 ---
 
@@ -216,15 +214,13 @@ W odpowiedzi pola `lat`/`lng` mówią, czy udało się geokodować:
 
 ## 8. Przykłady kodu (gotowe do skopiowania)
 
-Pamiętaj podstawić:
-- `TWOJA_DOMENA` — adres Twojego Order-trackera,
-- `otk_...` — Twój klucz API.
+Pamiętaj podstawić `otk_...` — Twój klucz API.
 
 ### cURL
 
 **Minimalne zamówienie:**
 ```bash
-curl -X POST https://TWOJA_DOMENA/api/integration/orders \
+curl -X POST https://www.ordertracker.eu/api/integration/orders \
   -H "X-Api-Key: otk_TWOJ_KLUCZ" \
   -H "Content-Type: application/json" \
   -d '{"title": "ZAM/2026/0001"}'
@@ -232,7 +228,7 @@ curl -X POST https://TWOJA_DOMENA/api/integration/orders \
 
 **Pełne zamówienie:**
 ```bash
-curl -X POST https://TWOJA_DOMENA/api/integration/orders \
+curl -X POST https://www.ordertracker.eu/api/integration/orders \
   -H "X-Api-Key: otk_TWOJ_KLUCZ" \
   -H "Content-Type: application/json" \
   -d '{
@@ -265,7 +261,7 @@ $payload = [
   'amount'     => 149.90,
 ];
 
-$ch = curl_init('https://TWOJA_DOMENA/api/integration/orders');
+$ch = curl_init('https://www.ordertracker.eu/api/integration/orders');
 curl_setopt_array($ch, [
   CURLOPT_POST           => true,
   CURLOPT_POSTFIELDS     => json_encode($payload),
@@ -306,7 +302,7 @@ $context = stream_context_create([
     'timeout' => 15,
   ],
 ]);
-$response = file_get_contents('https://TWOJA_DOMENA/api/integration/orders', false, $context);
+$response = file_get_contents('https://www.ordertracker.eu/api/integration/orders', false, $context);
 $result = json_decode($response, true);
 echo "ID: " . ($result['id'] ?? 'błąd');
 ```
@@ -326,7 +322,7 @@ const payload = {
   amount: 149.90,
 };
 
-const res = await fetch('https://TWOJA_DOMENA/api/integration/orders', {
+const res = await fetch('https://www.ordertracker.eu/api/integration/orders', {
   method: 'POST',
   headers: {
     'X-Api-Key': 'otk_TWOJ_KLUCZ',
@@ -353,7 +349,7 @@ import axios from 'axios';
 
 try {
   const { data } = await axios.post(
-    'https://TWOJA_DOMENA/api/integration/orders',
+    'https://www.ordertracker.eu/api/integration/orders',
     { title: 'ZAM/2026/1234', city: 'Warszawa', address: 'ul. Marszałkowska 10' },
     { headers: { 'X-Api-Key': 'otk_TWOJ_KLUCZ' } }
   );
@@ -381,7 +377,7 @@ payload = {
 }
 
 resp = requests.post(
-    "https://TWOJA_DOMENA/api/integration/orders",
+    "https://www.ordertracker.eu/api/integration/orders",
     json=payload,
     headers={"X-Api-Key": "otk_TWOJ_KLUCZ"},
     timeout=15,

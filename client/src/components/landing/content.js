@@ -1,10 +1,8 @@
 // Treść strony głównej w jednym miejscu: łatwa edycja i lista rzeczy do podmiany przed publikacją.
 // Nie wymyślamy dowodów społecznych (opinii, liczb klientów) — zob. PRODUCT.md „Evidence on Hand”.
 
-// TODO(właściciel): wpisz prawdziwy adres e-mail (i opcjonalnie telefon). Do tego czasu przyciski „Napisz do nas”
-// otwierają wiadomość na adres zastępczy.
 export const CONTACT = {
-  email: 'kontakt@twoja-domena.pl',
+  email: 'biuro@brutecode.pl',
   phone: '',
   subject: 'Order Tracker — zapytanie o wycenę',
 };
