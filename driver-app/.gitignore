@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+dist/
+web-build/
+# generowane przez prebuild / EAS (Continuous Native Generation)
+/ios
+/android
+*.apk
+*.aab
+*.ipa
+.env
+.env.*
+!.env.example
