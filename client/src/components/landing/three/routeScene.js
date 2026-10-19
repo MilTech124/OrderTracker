@@ -36,7 +36,7 @@ function numberTexture(n) {
   c.width = 128; c.height = 128;
   const g = c.getContext('2d');
   g.fillStyle = '#FFD500'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#121212'; g.font = '800 84px Archivo, Arial Narrow, Arial, sans-serif';
+  g.fillStyle = '#121212'; g.font = '800 84px Archivo Variable, Archivo, Arial Narrow, Arial, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 64, 72);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
@@ -61,7 +61,7 @@ function proofTexture() {
   // znacznik „dostarczone”
   g.fillStyle = '#187A3F'; g.beginPath(); g.arc(70, 250, 34, 0, Math.PI * 2); g.fill();
   g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.moveTo(52, 250); g.lineTo(66, 264); g.lineTo(90, 236); g.stroke();
-  g.fillStyle = '#121212'; g.font = '800 44px Archivo, Arial Narrow, Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillStyle = '#121212'; g.font = '800 44px Archivo Variable, Archivo, Arial Narrow, Arial, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
   g.fillText('Dostarczone', 124, 252);
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;

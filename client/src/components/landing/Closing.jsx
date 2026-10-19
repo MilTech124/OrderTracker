@@ -146,6 +146,7 @@ export function Footer() {
               ['/register', 'Załóż konto'],
               ['/driver/login', 'Panel kierowcy'],
               ['/integracja', 'Integracja API'],
+              ['/polityka-prywatnosci', 'Polityka prywatności'],
             ].map(([to, label]) => (
               <li key={to}>
                 <Link to={to} className="inline-flex min-h-[40px] items-center font-bold text-white/85 hover:text-[#FFD500]">{label}</Link>

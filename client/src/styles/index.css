@@ -51,7 +51,7 @@ html, body, #root {
 body {
   background: rgb(var(--bg));
   color: rgb(var(--ink));
-  font-family: 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Archivo Variable', 'Archivo', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 0.875rem;
   line-height: 1.5;
   -webkit-tap-highlight-color: transparent;
@@ -454,7 +454,7 @@ input[type='color'] {
   color: #121212;
   border: 3px solid #121212;
   box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(0, 0, 0, 0.4);
-  font: 800 13px/1 'Archivo', sans-serif;
+  font: 800 13px/1 'Archivo Variable', 'Archivo', sans-serif;
   font-stretch: 75%;
 }
 .ot-stop.is-done { background: #8a8d84; color: #fff; border-color: #4b4d46; }
@@ -502,7 +502,7 @@ input[type='color'] {
   color: #ffd500;
   border: 2px solid #ffd500;
   box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(0, 0, 0, 0.4);
-  font: 800 15px/1 'Archivo', sans-serif;
+  font: 800 15px/1 'Archivo Variable', 'Archivo', sans-serif;
   font-stretch: 75%;
   font-variant-numeric: tabular-nums;
 }
@@ -561,7 +561,7 @@ input[type='color'] {
   background: #121212;
   color: #ffd500;
   border: 1px solid #ffd500;
-  font: 800 11px/1 'Archivo', sans-serif;
+  font: 800 11px/1 'Archivo Variable', 'Archivo', sans-serif;
   font-stretch: 75%;
   letter-spacing: 0.06em;
 }

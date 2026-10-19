@@ -7,6 +7,7 @@ import { DriverAuthProvider } from './context/DriverAuthContext.jsx';
 import { SettingsProvider } from './context/SettingsContext.jsx';
 import { CompanyProvider } from './context/CompanyContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
+import '@fontsource-variable/archivo/wdth.css'; // czcionka hostowana u nas (bez Google Fonts)
 import './styles/index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(

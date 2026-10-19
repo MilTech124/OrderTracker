@@ -68,7 +68,7 @@ export function HeroRouteArt({ className = '', align = 'xMidYMid' }) {
       className={className}
       role="img"
       aria-label="Ilustracja: trasa dostaw z przystankami, tablica zamówień i furgonetka"
-      fontFamily="Archivo, ui-sans-serif, system-ui, sans-serif"
+      fontFamily="Archivo Variable, Archivo, ui-sans-serif, system-ui, sans-serif"
     >
       <rect width="640" height="760" fill="#FFD500" />
       {BLOCKS.map((b) => (
@@ -261,7 +261,7 @@ export function EmptyDriverRoutesArt({ className = '' }) {
       <g transform="translate(6 12) scale(0.92)">
         <Van />
       </g>
-      <g className="fill-ink" fontFamily="Archivo, sans-serif" fontWeight="800">
+      <g className="fill-ink" fontFamily="Archivo Variable, Archivo, sans-serif" fontWeight="800">
         <text x="178" y="40" fontSize="22">z</text>
         <text x="194" y="26" fontSize="16">z</text>
         <text x="206" y="14" fontSize="12">z</text>
