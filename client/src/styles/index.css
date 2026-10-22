@@ -613,3 +613,21 @@ input[type='color'] {
   .flap-fall, .flap-rise { animation: none; }
   .stage-in { animation: none; }
 }
+
+/* Wydruk trasy dla kierowcy (RoutePrintSheet): na ekranie ukryty, na papierze jedyna widoczna treść. */
+.print-sheet { display: none; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  /* wymuszamy jasne tokeny, żeby ciemny motyw nie zadrukował całej strony */
+  :root, [data-theme='dark'] {
+    color-scheme: light;
+    --bg: 255 255 255;
+    --surface: 255 255 255;
+    --ink: 0 0 0;
+  }
+  html, body { background: #fff !important; }
+  body > *:not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; color: #000; font-size: 13px; }
+  .print-sheet * { box-shadow: none !important; }
+  .print-stop { break-inside: avoid; page-break-inside: avoid; }
+}

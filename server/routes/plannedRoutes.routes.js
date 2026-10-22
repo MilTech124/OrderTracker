@@ -183,6 +183,16 @@ function orderToStop(order) {
   };
 }
 
+// Uwagi do zamówień (order.details) dokładane do przystanków przy odczycie szczegółów trasy —
+// na żywo z zamówienia, więc działa też dla tras zapisanych, zanim snapshot je miał (wydruk dla kierowcy).
+function attachOrderNotes(stops, orders) {
+  const byId = new Map(orders.map((o) => [o._id.toString(), o]));
+  return stops.map((s) => {
+    const order = s.orderId ? byId.get(s.orderId.toString()) : null;
+    return { ...s, notes: (order?.details || '').trim() };
+  });
+}
+
 // Ładuje zamówienia po id i buduje snapshoty w kolejności z requestu
 async function buildStopsSnapshot(companyId, orderIds) {
   const OrderModel = await getOrderModel(companyId);
@@ -456,7 +466,14 @@ router.get('/:id', async (req, res, next) => {
       buildLookupMaps([route]),
       companyHasPremium(route.companyId),
     ]);
-    res.json(serializeRoute(route, maps, { detail: true, premium }));
+    const out = serializeRoute(route, maps, { detail: true, premium });
+    const orderIds = out.stops.map((s) => s.orderId).filter(Boolean);
+    if (orderIds.length) {
+      const OrderModel = await getOrderModel(route.companyId);
+      const orders = await OrderModel.find({ _id: { $in: orderIds } }).select('details').lean();
+      out.stops = attachOrderNotes(out.stops, orders);
+    }
+    res.json(out);
   } catch (err) {
     next(err);
   }
@@ -704,4 +721,4 @@ router.delete('/:id', async (req, res, next) => {
 
 module.exports = router;
 // Eksport wewnętrznych funkcji wyłącznie na potrzeby testów jednostkowych (bez bazy danych).
-module.exports.__test = { applyPlanToRoute, serializeRoute, orderToStop, sanitizeServiceOverrides };
+module.exports.__test = { applyPlanToRoute, serializeRoute, orderToStop, sanitizeServiceOverrides, attachOrderNotes };

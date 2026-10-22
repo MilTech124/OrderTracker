@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Navigation, Share2, MessageCircle, ClipboardCheck, Check, ChevronDown,
-  Truck, UserRound, Calendar, Banknote, Timer,
+  Truck, UserRound, Calendar, Banknote, Timer, Printer,
 } from 'lucide-react';
 import RouteMap from '../Map/RouteMap.jsx';
 import RouteTrackingMap from '../Map/RouteTrackingMap.jsx';
 import RouteTrackingInfo from './RouteTrackingInfo.jsx';
 import RouteSummaryLine from './RouteSummaryLine.jsx';
+import RoutePrintSheet from './RoutePrintSheet.jsx';
 import { Modal } from '../ui/Modal.jsx';
 import { RouteStatusBadge } from '../ui/Status.jsx';
 import Plate from '../ui/Plate.jsx';
@@ -102,12 +103,22 @@ export default function RouteDetailsModal({ route, onClose }) {
     : null);
 
   return (
+    <>
     <Modal
       onClose={onClose}
       title={data.title}
       size="xl"
       footer={
         <>
+          {/* Uwagi do zamówień dochodzą dopiero z pełnych danych trasy — do tego czasu wydruk jest wyłączony. */}
+          <button
+            onClick={() => window.print()}
+            disabled={!full || !stops.length}
+            className="btn btn-secondary flex-1 sm:flex-none"
+            title="Wydrukuj trasę dla kierowcy"
+          >
+            <Printer size={16} /> Drukuj
+          </button>
           <button onClick={handleShare} className="btn btn-secondary flex-1 sm:flex-none">
             {shareStatus === 'copied'
               ? <><ClipboardCheck size={16} className="text-green-600" /> Skopiowano</>
@@ -301,5 +312,7 @@ export default function RouteDetailsModal({ route, onClose }) {
         </ul>
       </div>
     </Modal>
+    {full && stops.length > 0 && <RoutePrintSheet route={{ ...full, stops }} />}
+    </>
   );
 }
