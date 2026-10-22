@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRoutePrintModel, buildPrintStages, stageLabel, formatMoney } from '../src/lib/routePrint.js';
+import {
+  buildRoutePrintModel, buildPrintQr, qrCaption, formatMoney, stopHeading, printAddress,
+} from '../src/lib/routePrint.js';
 
 const stop = (n, extra = {}) => ({
   orderId: `o${n}`,
@@ -28,15 +30,35 @@ const base = {
   routeDurationSec: 21 * 3600 + 33 * 60,
   routeServiceSec: 75 * 60,
   totalAmount: 3476,
-  stops: [stop(1, { amount: 120.5, notes: ' Kod do bramy 1234 ', serviceMinutes: 15 }), stop(2)],
+  plannedStartAt: '2026-10-22T11:35:00',
+  stops: [stop(1, { amount: 120.5, notes: ' Kod do bramy 1234 ' }), stop(2)],
 };
 
 test('model: numeruje przystanki od 1 i zachowuje kolejność', () => {
   const m = buildRoutePrintModel(base);
   assert.deepEqual(m.stops.map((s) => s.number), [1, 2]);
-  assert.equal(m.stops[0].title, 'Dostawa 1');
-  assert.equal(m.stops[0].name, 'Anna Nowak1');
-  assert.match(m.stops[0].address, /ul\. Testowa 1, 30-001, Kraków/);
+  assert.equal(m.stops[0].heading, 'Dostawa 1 — Anna Nowak1');
+  assert.equal(m.stops[0].address, 'ul. Testowa 1, 30-001 Kraków');
+});
+
+test('model: bez godzin planowanych i czasu na miejscu przy przystankach', () => {
+  const m = buildRoutePrintModel({ ...base, stops: [stop(1, { plannedArrivalAt: '2026-10-22T13:12:00', serviceMinutes: 15 })] });
+  assert.deepEqual(Object.keys(m.stops[0]).sort(), ['address', 'amount', 'heading', 'notes', 'number', 'phone']);
+  assert.equal('departure' in m, false);
+  assert.equal('arrival' in m.returnRow, false);
+});
+
+test('stopHeading: zwija powtórzony człon tytułu i nie dubluje odbiorcy', () => {
+  const real = { title: 'Dostawa Zakopane — Paweł Kamiński — Paweł Kamiński', firstName: 'Paweł', lastName: 'Kamiński' };
+  assert.equal(stopHeading(real), 'Dostawa Zakopane — Paweł Kamiński');
+  assert.equal(stopHeading({ title: 'Montaż', firstName: 'Jan', lastName: 'Kot' }), 'Montaż — Jan Kot');
+  assert.equal(stopHeading({ title: '', firstName: 'Jan', lastName: 'Kot' }), 'Jan Kot');
+  assert.equal(stopHeading({ title: 'Montaż' }), 'Montaż');
+});
+
+test('printAddress: pomija domyślny kraj, dopisuje obcy', () => {
+  assert.equal(printAddress({ address: 'ul. A 1', postalCode: '34-500', city: 'Zakopane', country: 'pl' }), 'ul. A 1, 34-500 Zakopane');
+  assert.match(printAddress({ address: 'Str. 2', postalCode: '10115', city: 'Berlin', country: 'de' }), /Berlin, /);
 });
 
 test('model: uwagi są przycięte, a brak uwag daje pusty tekst (arkusz dorysuje linie)', () => {
@@ -45,12 +67,10 @@ test('model: uwagi są przycięte, a brak uwag daje pusty tekst (arkusz dorysuje
   assert.equal(m.stops[1].notes, '');
 });
 
-test('model: kwota tylko dla dodatnich wartości, czas na miejscu gdy podany', () => {
+test('model: kwota tylko dla dodatnich wartości', () => {
   const m = buildRoutePrintModel(base);
   assert.equal(m.stops[0].amount, formatMoney(120.5));
   assert.equal(m.stops[1].amount, '');
-  assert.equal(m.stops[0].serviceTime, '15 min');
-  assert.equal(m.stops[1].serviceTime, '');
   assert.equal(m.totalAmount, formatMoney(3476));
 });
 
@@ -66,8 +86,6 @@ test('model: wiersz powrotu tylko przy returnToBase i znanej siedzibie', () => {
   assert.equal(buildRoutePrintModel(base).returnRow.name, 'Baza');
   assert.equal(buildRoutePrintModel({ ...base, returnToBase: false }).returnRow, null);
   assert.equal(buildRoutePrintModel({ ...base, startPoint: null }).returnRow, null);
-  assert.equal(buildRoutePrintModel(base).endLabel, 'Powrót ok.');
-  assert.equal(buildRoutePrintModel({ ...base, returnToBase: false }).endLabel, 'Koniec ok.');
 });
 
 test('model: pusta trasa nie rzuca wyjątku', () => {
@@ -77,19 +95,22 @@ test('model: pusta trasa nie rzuca wyjątku', () => {
   assert.equal(m.driver, null);
 });
 
-test('etapy QR: trasa z 9 przystankami i powrotem dzieli się według limitu mobilnego', () => {
-  const route = { ...base, stops: Array.from({ length: 9 }, (_, i) => stop(i + 1)) };
-  const stages = buildPrintStages(route);
-  assert.ok(stages.length > 1);
-  assert.equal(stages[0].from, 1);
-  assert.equal(stages[stages.length - 1].to, 9);
-  assert.equal(stages[stages.length - 1].returnsToBase, true);
-  for (const s of stages) assert.match(s.url, /^https:\/\/www\.google\.com\/maps\/dir\//);
+test('QR: krótka trasa to jeden pełny link, bez adnotacji o zakresie', () => {
+  const qr = buildPrintQr(base);
+  assert.match(qr.url, /^https:\/\/www\.google\.com\/maps\/dir\//);
+  assert.equal(qr.partial, false);
+  assert.equal(qrCaption(qr), 'Nawigacja — Google Maps');
 });
 
-test('etapy QR: krótka trasa to jeden etap, a etykieta opisuje zakres', () => {
-  const stages = buildPrintStages({ ...base, returnToBase: false });
-  assert.equal(stages.length, 1);
-  assert.equal(stageLabel(stages[0], 0), 'Etap 1: przystanki 1–2');
-  assert.equal(stageLabel({ from: 3, to: 3, returnsToBase: true }, 1), 'Etap 2: przystanek 3 + powrót');
+test('QR: długa trasa daje jeden kod na pierwsze przystanki i mówi, które', () => {
+  const route = { ...base, stops: Array.from({ length: 14 }, (_, i) => stop(i + 1)) };
+  const qr = buildPrintQr(route);
+  assert.equal(qr.partial, true);
+  assert.equal(qr.from, 1);
+  assert.equal(qr.to, 10);
+  assert.equal(qrCaption(qr), 'Nawigacja — przystanki 1–10');
+});
+
+test('QR: brak przystanków z adresem to brak kodu', () => {
+  assert.equal(buildPrintQr({ ...base, stops: [] }), null);
 });

@@ -1,8 +1,9 @@
 // Model arkusza trasy do wydruku dla kierowcy — czyste dane (bez Reacta), żeby dało się je testować.
 // Komponent RoutePrintSheet tylko je rysuje.
 
-import { formatAddress, buildRouteStages, MAX_STOPS_PER_LINK_MOBILE } from './googleMapsLink.js';
-import { formatClock, formatDistance, formatDuration, formatMinutes } from './format.js';
+import { buildRouteStages, MAX_STOPS_PER_LINK } from './googleMapsLink.js';
+import { countryName, DEFAULT_COUNTRY } from './countries.js';
+import { formatDistance, formatDuration } from './format.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -11,29 +12,49 @@ export function formatMoney(amount) {
   return `${amount.toLocaleString('pl-PL', { minimumFractionDigits: digits, maximumFractionDigits: digits })} zł`;
 }
 
-// Kody QR skanuje się telefonem, więc etapy dzielimy według limitu przeglądarek mobilnych.
-export function buildPrintStages(route) {
-  return buildRouteStages(route?.stops || [], {
-    origin: route?.startPoint,
-    returnTo: route?.returnToBase ? route?.startPoint : null,
-    maxPoints: MAX_STOPS_PER_LINK_MOBILE,
-  });
+// Tytuł zamówienia często zawiera już odbiorcę („Dostawa Zakopane — Jan Nowak — Jan Nowak”).
+// Zwija kolejne powtórzenia i dopisuje imię i nazwisko tylko wtedy, gdy jeszcze go nie ma.
+export function stopHeading(stop) {
+  const segments = String(stop?.title || '').split(/\s+[—–-]\s+/).map((p) => p.trim()).filter(Boolean);
+  const unique = segments.filter((p, i) => i === 0 || p.toLowerCase() !== segments[i - 1].toLowerCase());
+  const heading = unique.join(' — ');
+  const name = [stop?.firstName, stop?.lastName].filter(Boolean).join(' ');
+  if (!name) return heading;
+  if (!heading) return name;
+  return heading.toLowerCase().includes(name.toLowerCase()) ? heading : `${heading} — ${name}`;
 }
 
-export function stageLabel(stage, index) {
-  const range = stage.from === stage.to ? `przystanek ${stage.from}` : `przystanki ${stage.from}–${stage.to}`;
-  return `Etap ${index + 1}: ${range}${stage.returnsToBase ? ' + powrót' : ''}`;
+// Adres do wydruku: „ul. Krupówki 30, 34-500 Zakopane”; kraj tylko gdy inny niż domyślny.
+export function printAddress(point) {
+  const town = [point?.postalCode, point?.city].filter(Boolean).join(' ');
+  const country = point?.country && point.country !== DEFAULT_COUNTRY ? countryName(point.country) : '';
+  return [point?.address, town, country].filter(Boolean).join(', ');
+}
+
+// Jeden kod QR na całą kartkę: link Google Maps do trasy w granicach limitu jednego linku.
+// Dłuższa trasa nie zmieści się w jednym linku — wtedy kod obejmuje pierwsze przystanki (`partial`).
+export function buildPrintQr(route) {
+  const stages = buildRouteStages(route?.stops || [], {
+    origin: route?.startPoint,
+    returnTo: route?.returnToBase ? route?.startPoint : null,
+    maxPoints: MAX_STOPS_PER_LINK,
+  });
+  if (!stages.length) return null;
+  const [first] = stages;
+  return { url: first.url, from: first.from, to: first.to, partial: stages.length > 1 };
+}
+
+export function qrCaption(qr) {
+  if (!qr?.partial) return 'Nawigacja — Google Maps';
+  return `Nawigacja — przystanki ${qr.from}–${qr.to}`;
 }
 
 export function buildRoutePrintModel(route, { now = new Date() } = {}) {
   const stops = (route?.stops || []).map((s, i) => ({
     number: i + 1,
-    title: s.title || '',
-    name: [s.firstName, s.lastName].filter(Boolean).join(' '),
-    address: formatAddress(s),
+    heading: stopHeading(s),
+    address: printAddress(s),
     phone: s.phone || '',
-    arrival: s.plannedArrivalAt ? formatClock(s.plannedArrivalAt) : '',
-    serviceTime: isNum(s.serviceMinutes) ? formatMinutes(s.serviceMinutes) : '',
     amount: isNum(s.amount) && s.amount > 0 ? formatMoney(s.amount) : '',
     notes: (s.notes || '').trim(),
   }));
@@ -49,11 +70,7 @@ export function buildRoutePrintModel(route, { now = new Date() } = {}) {
 
   const start = route?.startPoint;
   const returnRow = route?.returnToBase && start
-    ? {
-        name: start.name || 'Siedziba firmy',
-        address: formatAddress(start),
-        arrival: route.plannedEndAt ? formatClock(route.plannedEndAt) : '',
-      }
+    ? { name: start.name || 'Siedziba firmy', address: printAddress(start) }
     : null;
 
   return {
@@ -63,9 +80,6 @@ export function buildRoutePrintModel(route, { now = new Date() } = {}) {
     driver: route?.driver
       ? { name: route.driver.fullName || route.driver.email || '', phone: route.driver.phone || '' }
       : null,
-    departure: route?.plannedStartAt ? formatClock(route.plannedStartAt) : '',
-    end: route?.plannedEndAt ? formatClock(route.plannedEndAt) : '',
-    endLabel: route?.returnToBase ? 'Powrót ok.' : 'Koniec ok.',
     stats,
     totalAmount: isNum(route?.totalAmount) && route.totalAmount > 0 ? formatMoney(route.totalAmount) : '',
     stops,
