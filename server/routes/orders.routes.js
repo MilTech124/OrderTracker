@@ -44,6 +44,7 @@ function serializeOrder(o) {
     country: obj.country || 'pl',
     deliveryDate: obj.deliveryDate,
     details: obj.details,
+    submittedByName: obj.submittedByName || '',
     amount: obj.amount ?? null,
     serviceMinutes: obj.serviceMinutes ?? null,
     status: obj.status,

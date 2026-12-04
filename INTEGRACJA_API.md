@@ -106,6 +106,7 @@ Wysyłasz obiekt JSON z poniższymi polami. **Tylko `title` jest wymagane.**
 | `country` | nie | string | `"pl"` | Kod kraju (ISO 3166-1 alfa-2), np. `"pl"`, `"de"`, `"cz"`. |
 | `deliveryDate` | nie | string (data ISO) | — | Planowana data dostawy, np. `"2026-08-15"`. |
 | `details` | nie | string | `""` | Dowolne uwagi. |
+| `submittedByName` | nie | string | `""` | Nazwa pracownika, który wysłał zamówienie. Na liście pojawia się jako „Wysłał(a)”. Maksymalnie 120 znaków. Pole służy wyłącznie do wyświetlania. |
 | `amount` | nie | number | `null` | Kwota zamówienia (np. `149.90`). |
 | `serviceMinutes` | nie | number (0–600) | `null` | Przybliżony czas pobytu u klienta w minutach (np. `90` dla montażu). Gdy pominięty, planer trasy używa domyślnego czasu pobytu z Ustawień firmy. |
 | `lat`, `lng` | nie | number | automatycznie | Współrzędne GPS. **Pomiń** — serwer sam ustala z adresu. |

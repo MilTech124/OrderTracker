@@ -115,10 +115,12 @@ function OrderRowBase({ order, urgency, selected, editing, ownerName, onSelect, 
               ) : (
                 <MapPin size={13} className="shrink-0" />
               )}
-              <span className="truncate">
-                {address || 'brak adresu'}
-                {ownerName && <span className="text-slate-400"> · dodał(a): {ownerName}</span>}
-              </span>
+              <span className="truncate">{address || 'brak adresu'}</span>
+              {order.submittedByName ? (
+                <span className="max-w-[60%] shrink-0 truncate text-slate-400" title={order.submittedByName}>
+                  · Wysłał(a): {order.submittedByName}
+                </span>
+              ) : ownerName && <span className="max-w-[60%] shrink-0 truncate text-slate-400">· dodał(a): {ownerName}</span>}
             </p>
             <div className="-mr-1.5 flex shrink-0 items-center" onClick={(e) => e.stopPropagation()}>
               {order.phone && (

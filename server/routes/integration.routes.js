@@ -72,6 +72,9 @@ router.post('/', async (req, res, next) => {
     }
 
     const status = VALID_STATUSES.includes(b.status) ? b.status : 'nowe';
+    const submittedByName = typeof b.submittedByName === 'string'
+      ? Array.from(b.submittedByName.trim().replace(/\s+/gu, ' ')).slice(0, 120).join('').trimEnd()
+      : '';
 
     // Opcjonalny czas na miejscu (min) — nadpisuje domyślny czas pobytu firmy (np. montaż).
     let serviceMinutes = null;
@@ -96,6 +99,7 @@ router.post('/', async (req, res, next) => {
       country: typeof b.country === 'string' ? b.country.toLowerCase() : 'pl',
       deliveryDate: b.deliveryDate ? new Date(b.deliveryDate) : undefined,
       details: typeof b.details === 'string' ? b.details : '',
+      submittedByName,
       amount: b.amount != null && b.amount !== '' ? Number(b.amount) : null,
       serviceMinutes,
       status,

@@ -17,6 +17,7 @@ const orderSchema = new mongoose.Schema(
     country: { type: String, default: 'pl' },
     deliveryDate: { type: Date },
     details: { type: String, default: '' },
+    submittedByName: { type: String, default: '' },
     amount: { type: Number, default: null },
     // Nadpisanie przybliżonego czasu pobytu (min) dla tego zamówienia, np. montaż.
     // Brak = domyślny czas z ustawień firmy (Company.planning.serviceMinutes).
