@@ -1,6 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const { getOrderModel, getAllOrderModels } = require('../lib/getOrderModel');
+const { ORDER_STATUSES } = require('../lib/orderStatuses');
 const { authRequired } = require('../middleware/auth');
 
 const router = express.Router();
@@ -59,7 +60,10 @@ function serializeOrder(o) {
 function buildQueryFilter(req, baseFilter = {}) {
   const filter = { ...baseFilter };
   if (req.query.userId) filter.userId = new mongoose.Types.ObjectId(req.query.userId);
-  if (req.query.status) filter.status = req.query.status;
+  if (typeof req.query.status === 'string' && req.query.status) {
+    const statuses = req.query.status.split(',').map((status) => status.trim());
+    filter.status = statuses.length === 1 ? statuses[0] : { $in: statuses };
+  }
   if (req.query.city) filter.city = { $regex: req.query.city, $options: 'i' };
   if (req.query.name) {
     const rx = { $regex: req.query.name, $options: 'i' };
@@ -195,7 +199,7 @@ router.put('/:id', async (req, res, next) => {
 router.patch('/:id/status', async (req, res, next) => {
   try {
     const { status } = req.body;
-    if (!['nowe', 'w_trakcie', 'w_trasie', 'dostarczone', 'anulowane'].includes(status)) {
+    if (!ORDER_STATUSES.includes(status)) {
       return res.status(400).json({ error: 'Nieprawidłowy status' });
     }
     const Model = await getOrderModel(req.user.companyId);

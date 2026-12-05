@@ -18,6 +18,8 @@ import { buildRouteStages, formatAddress } from '../lib/googleMapsLink.js';
 import { buildShareText } from '../lib/routeShare.js';
 import { getUrgencyColor } from '../lib/urgency.js';
 import { hasCoords } from '../lib/geo.js';
+import { STATUS_LABEL } from '../lib/statusColors.js';
+import { OrderStatusBadge } from '../components/ui/Status.jsx';
 import {
   defaultDepartAt, fromDateTimeLocal, planKey, serviceOverridesPayload, toDateTimeLocal,
 } from '../lib/planning.js';
@@ -28,8 +30,10 @@ import { useCompany } from '../context/CompanyContext.jsx';
 
 /* ── Części panelu (poza komponentem strony, żeby pola nie traciły fokusu) ──── */
 
+const PLANNABLE_STATUSES = ['nowe', 'reklamacja'];
+
 function FiltersBlock({ users, filterUser, setFilterUser, filterDateFrom, setFilterDateFrom,
-  filterDateTo, setFilterDateTo, filterName, setFilterName, activeFilters, clearFilters }) {
+  filterDateTo, setFilterDateTo, filterName, setFilterName, filterStatus, setFilterStatus, activeFilters, clearFilters }) {
   return (
     <div className="space-y-2 border-b border-slate-200 bg-slate-50 p-3">
       <label className="relative block">
@@ -46,6 +50,10 @@ function FiltersBlock({ users, filterUser, setFilterUser, filterDateFrom, setFil
       <select className="input" value={filterUser} onChange={(e) => setFilterUser(e.target.value)} aria-label="Użytkownik">
         <option value="">Wszyscy użytkownicy</option>
         {users.map((u) => <option key={u.id} value={u.id}>{u.fullName || u.email}</option>)}
+      </select>
+      <select className="input" value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} aria-label="Status zamówienia">
+        <option value="">Nowe i reklamacje</option>
+        {PLANNABLE_STATUSES.map((status) => <option key={status} value={status}>{STATUS_LABEL[status]}</option>)}
       </select>
       <div className="grid grid-cols-2 gap-2">
         <div>
@@ -91,7 +99,7 @@ function OrdersList({ loading, error, onRetry, orders, totalCount, selectedSet, 
       <EmptyState
         art={EmptyRoutesArt}
         title="Brak zamówień do zaplanowania"
-        text="Na tej liście są zamówienia o statusie „Nowe”. Dodaj zamówienie na stronie Zamówienia."
+        text="Na tej liście są zamówienia o statusie „Nowe” lub „Reklamacje”."
       />
     );
   }
@@ -112,6 +120,7 @@ function OrdersList({ loading, error, onRetry, orders, totalCount, selectedSet, 
               <input type="checkbox" checked={sel} onChange={() => onToggle(o.id)} className="mt-0.5" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold leading-tight text-ink">{o.title}</span>
+                {o.status === 'reklamacja' && <OrderStatusBadge status={o.status} />}
                 <span className="mt-0.5 block truncate text-xs text-slate-500">{formatAddress(o) || '— brak adresu —'}</span>
               </span>
               <span className="mt-0.5 flex shrink-0 items-center gap-1.5 text-xs font-bold text-slate-600">
@@ -254,6 +263,7 @@ export default function AdminRoutes() {
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [filterDateTo, setFilterDateTo] = useState('');
   const [filterName, setFilterName] = useState('');
+  const [filterStatus, setFilterStatus] = useState('');
 
   // Jedyne źródło prawdy o trasie: uporządkowana lista id zamówień.
   const [stopsOrder, setStopsOrder] = useState([]);
@@ -293,9 +303,8 @@ export default function AdminRoutes() {
     setLoading(true);
     setLoadError('');
     try {
-      // Planowanie pokazuje tylko zamówienia dostępne do zaplanowania ("nowe").
       // Zapisane w trasie dostają status "w_trasie" i znikają z tej strony.
-      const params = { status: 'nowe' };
+      const params = { status: PLANNABLE_STATUSES.join(',') };
       if (filterUser) params.userId = filterUser;
       if (filterDateFrom) params.dateFrom = filterDateFrom;
       if (filterDateTo) params.dateTo = filterDateTo;
@@ -346,15 +355,16 @@ export default function AdminRoutes() {
 
   const filteredOrders = useMemo(() => {
     const query = filterName.trim().toLocaleLowerCase('pl-PL');
-    if (!query) return orders;
+    const candidates = filterStatus ? orders.filter((order) => order.status === filterStatus) : orders;
+    if (!query) return candidates;
 
-    return orders.filter((order) => [
+    return candidates.filter((order) => [
       order.title,
       order.firstName,
       order.lastName,
       [order.firstName, order.lastName].filter(Boolean).join(' '),
     ].some((value) => (value || '').toLocaleLowerCase('pl-PL').includes(query)));
-  }, [orders, filterName]);
+  }, [orders, filterName, filterStatus]);
 
   function selectAllVisible() {
     const visibleIds = filteredOrders.map((o) => o.id);
@@ -503,13 +513,14 @@ export default function AdminRoutes() {
   }
 
   // ── Filtry ─────────────────────────────────────────────────────────────────
-  const activeFilters = [filterUser, filterDateFrom, filterDateTo, filterName].filter(Boolean).length;
+  const activeFilters = [filterUser, filterDateFrom, filterDateTo, filterName, filterStatus].filter(Boolean).length;
   function clearFilters() {
     setFilterUser(''); setFilterDateFrom(''); setFilterDateTo(''); setFilterName('');
+    setFilterStatus('');
   }
   const filtersProps = {
     users, filterUser, setFilterUser, filterDateFrom, setFilterDateFrom,
-    filterDateTo, setFilterDateTo, filterName, setFilterName, activeFilters, clearFilters,
+    filterDateTo, setFilterDateTo, filterName, setFilterName, filterStatus, setFilterStatus, activeFilters, clearFilters,
   };
   const countLabel = `${filteredOrders.length}${filteredOrders.length !== orders.length ? `/${orders.length}` : ''}`;
 

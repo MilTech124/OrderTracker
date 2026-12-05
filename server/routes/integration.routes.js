@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { apiKeyRequired } = require('../middleware/apiKeyAuth');
 const { getOrderModel } = require('../lib/getOrderModel');
+const { ORDER_STATUSES } = require('../lib/orderStatuses');
 const { geocodeAddress } = require('../lib/nominatim');
 const User = require('../models/User');
 
@@ -9,8 +10,6 @@ const router = express.Router();
 
 // Wszystkie endpointy integracyjne autoryzowane kluczem API (nie JWT).
 router.use(apiKeyRequired('orders'));
-
-const VALID_STATUSES = ['nowe', 'w_trakcie', 'w_trasie', 'dostarczone', 'anulowane'];
 
 // POST /api/integration/orders
 //
@@ -71,7 +70,7 @@ router.post('/', async (req, res, next) => {
       // Brak jakiegokolwiek adresu → bez wywołania Nominatim, bez pina.
     }
 
-    const status = VALID_STATUSES.includes(b.status) ? b.status : 'nowe';
+    const status = ORDER_STATUSES.includes(b.status) ? b.status : 'nowe';
     const submittedByName = typeof b.submittedByName === 'string'
       ? Array.from(b.submittedByName.trim().replace(/\s+/gu, ' ')).slice(0, 120).join('').trimEnd()
       : '';

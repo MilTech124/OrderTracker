@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { ORDER_STATUSES } = require('../lib/orderStatuses');
 
 // Schema jest wyeksportowana osobno, żeby mogła być używana
 // przez wiele dynamicznych modeli (po jednym na każdą firmę).
@@ -24,7 +25,7 @@ const orderSchema = new mongoose.Schema(
     serviceMinutes: { type: Number, default: null, min: 0, max: 600 },
     status: {
       type: String,
-      enum: ['nowe', 'w_trakcie', 'w_trasie', 'dostarczone', 'anulowane'],
+      enum: ORDER_STATUSES,
       default: 'nowe',
     },
     location: {

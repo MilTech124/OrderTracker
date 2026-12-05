@@ -264,6 +264,7 @@ input[type='color'] {
   .badge-nowe        { --sw: #2f6fde; }
   .badge-w_trakcie   { --sw: #e58a00; }
   .badge-w_trasie    { --sw: #0b8a7b; }
+  .badge-reklamacja  { --sw: #a44ac2; }
   .badge-dostarczone { --sw: #1e9e55; }
   .badge-anulowane   { --sw: #8a8d84; }
   .badge-zaplanowana  { --sw: #2f6fde; }
