@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Mail, Minus, Phone } from 'lucide-react';
+import { ArrowRight, Check, Mail, Minus, Phone, Smartphone } from 'lucide-react';
 import { Wordmark } from '../ui/Logo.jsx';
 import { CONTACT, FAQ, PLAN_ROWS, PRICING, mailtoHref, telHref } from './content.js';
 import { Magnetic, Reveal } from './parts.jsx';
@@ -35,15 +35,6 @@ export function Pricing() {
               Jedna opłata za dostęp do aplikacji, bez miesięcznego abonamentu. Dostęp zapewniamy co najmniej przez rok,
               w przeciwnym razie zwracamy tę kwotę. Wdrożenie ustalamy razem.
             </p>
-            <div className="mt-4 rounded-lg border border-slate-300 bg-surface p-4">
-              <p className="text-ink">
-                <span className="num text-2xl">+ {PRICING.yearlyFee}</span> <span className="font-extrabold">rocznie</span>
-              </p>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                Opłata administracyjna: utrzymanie aplikacji (serwery, baza danych, mapy) i opłaty związane z aplikacjami.
-                Kwota zależy od natężenia korzystania.
-              </p>
-            </div>
             <div className="mt-auto grid gap-3 pt-6 sm:grid-cols-2">
               <a href={mailtoHref} className="btn btn-dark min-h-[52px] gap-2 text-base">
                 <Mail size={18} aria-hidden="true" /> Napisz do nas
@@ -68,6 +59,21 @@ export function Pricing() {
               </Link>
             </div>
           </Reveal>
+        </div>
+
+        <div className="mt-5 flex flex-col gap-4 rounded-xl border-2 border-dashed border-ink bg-paper p-6 md:flex-row md:items-center md:justify-between md:gap-8">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-[0.1em] text-slate-600 [font-stretch:80%]">
+              <Smartphone size={18} aria-hidden="true" /> Aplikacja kierowcy na telefon · w przygotowaniu
+            </h3>
+            <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-slate-600">
+              Opłata dotyczy tylko tej aplikacji i obejmuje administrację oraz opłaty związane z aplikacjami. Kwota zależy
+              od natężenia korzystania. Naliczamy ją, gdy aplikacja będzie gotowa i zaczniesz z niej korzystać.
+            </p>
+          </div>
+          <p className="shrink-0 text-ink">
+            <span className="num text-[2.4rem] leading-none">{PRICING.driverAppFee}</span> <span className="font-extrabold">/ rok</span>
+          </p>
         </div>
 
         <div className="mt-12 overflow-hidden rounded-xl border border-slate-200">

@@ -12,5 +12,5 @@ export const PROVIDER = {
   phone: CONTACT.phone,
 };
 
-export const TERMS_VERSION = '2026-12-05-2';
+export const TERMS_VERSION = '2026-12-05-3';
 export const LEGAL_UPDATED = '5 grudnia 2026';

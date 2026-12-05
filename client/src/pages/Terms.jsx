@@ -12,9 +12,9 @@ export default function Terms() {
       <P>
         <strong>Najważniejsze w skrócie:</strong> sprzedajemy dostęp do działającej usługi internetowej, a nie program,
         jego kod ani prawa do niego. Dotyczy to także opłaty jednorazowej, przy której zapewniamy dostęp przez co
-        najmniej 12 miesięcy i pobieramy roczną opłatę administracyjną. Aplikacja się rozwija, więc jej funkcje i wygląd
-        mogą się zmieniać, a aplikacja kierowcy na telefon jest jeszcze w przygotowaniu. Usługa jest przeznaczona dla
-        firm. Wiążące są poniższe paragrafy.
+        najmniej 12 miesięcy. Aplikacja się rozwija, więc jej funkcje i wygląd mogą się zmieniać. Aplikacja kierowcy na
+        telefon jest jeszcze w przygotowaniu i jest objęta osobną opłatą roczną. Usługa jest przeznaczona dla firm.
+        Wiążące są poniższe paragrafy.
       </P>
 
       <H id="postanowienia">§ 1. Usługodawca i zakres regulaminu</H>
@@ -156,7 +156,7 @@ export default function Terms() {
           <strong>Aplikacja kierowcy na telefon nie jest jeszcze ukończona.</strong> Do czasu jej udostępnienia kierowcy
           korzystają z panelu kierowcy w przeglądarce, a funkcje wymagające aplikacji na telefon (m.in. śledzenie GPS
           w tle i przy zablokowanym ekranie) nie są dostępne. Usługodawca nie gwarantuje terminu jej ukończenia. Brak tej
-          aplikacji do czasu udostępnienia nie stanowi wady Usługi.
+          aplikacji do czasu udostępnienia nie stanowi wady Usługi. Opłatę za nią określa § 8 ust. 3.
         </li>
         <li>
           Usługodawca dokłada starań, aby Usługa działała poprawnie, ale <strong>nie gwarantuje jej nieprzerwanego ani
@@ -250,7 +250,8 @@ export default function Terms() {
           odbywają się na podstawie faktury, w terminie na niej wskazanym.
         </li>
         <li>
-          <strong>Opłata jednorazowa</strong> jest ceną dostępu do Usługi na czas nieoznaczony.{' '}
+          <strong>Opłata jednorazowa</strong> jest ceną dostępu do Usługi na czas nieoznaczony, bez abonamentu za objęty
+          nią zakres. Nie obejmuje opłaty za aplikację kierowcy na telefon (ust. 3).{' '}
           <strong>Usługodawca zapewnia ten dostęp przez co najmniej 12 miesięcy od jego uruchomienia.</strong> Jeżeli
           przed upływem tego czasu zakończy świadczenie Usługi lub wypowie umowę z przyczyn niezawinionych przez Klienta,
           zwróci opłatę jednorazową w całości w terminie 14 dni od zakończenia dostępu. Opłata nie gwarantuje dostępu
@@ -260,13 +261,14 @@ export default function Terms() {
           zwrotowi.
         </li>
         <li>
-          <strong>Roczna opłata administracyjna.</strong> Przy opłacie jednorazowej Klient płaci dodatkowo za każde
-          kolejne 12 miesięcy dostępu, począwszy od jego uruchomienia, opłatę w wysokości{' '}
-          <strong>od 800 do 1000 zł rocznie</strong>, zależnie od natężenia korzystania z Usługi (ruchu), o ile oferta nie
-          stanowi inaczej. Obejmuje ona administrację i utrzymanie Usługi, w tym serwery, bazę danych, usługi map oraz
-          opłaty związane z aplikacjami. Kwotę na dany okres Usługodawca wskazuje w ofercie lub na fakturze. O zmianie
-          tego przedziału zawiadamia co najmniej 30 dni przed nowym okresem; Klient, który się nie zgadza, może
-          wypowiedzieć umowę przed jego rozpoczęciem.
+          <strong>Aplikacja kierowcy na telefon — opłata roczna.</strong> Korzystanie z tej aplikacji, po jej
+          udostępnieniu, jest płatne{' '}
+          <strong>od 800 do 1000 zł rocznie</strong>, zależnie od natężenia korzystania (ruchu), o ile oferta nie stanowi
+          inaczej. Opłata obejmuje administrację i utrzymanie związane z aplikacją oraz opłaty związane z aplikacjami.
+          Nalicza się ją za każde kolejne 12 miesięcy od uruchomienia aplikacji u Klienta, nie wcześniej niż po jej
+          udostępnieniu; Klient, który z niej nie korzysta, nie płaci tej opłaty. Kwotę na dany okres Usługodawca wskazuje
+          w ofercie lub na fakturze. O zmianie tego przedziału zawiadamia co najmniej 30 dni przed nowym okresem; Klient,
+          który się nie zgadza, może zrezygnować z aplikacji przed jego rozpoczęciem.
         </li>
         <li>
           <strong>Abonament</strong> jest płatny za miesięczne okresy rozliczeniowe. Niewykorzystywanie Usługi nie zwalnia
@@ -276,7 +278,7 @@ export default function Terms() {
         <li>
           Opłaty zapłacone nie podlegają zwrotowi, w tym za rozpoczęty okres rozliczeniowy, chyba że regulamin, umowa lub
           bezwzględnie obowiązujące przepisy stanowią inaczej. Jeżeli Usługodawca wypowie umowę bez winy Klienta, zwróci
-          opłatę abonamentową lub roczną opłatę administracyjną za niewykorzystany czas.
+          opłatę abonamentową lub roczną opłatę za aplikację kierowcy za niewykorzystany czas.
         </li>
         <li>
           W razie opóźnienia w płatności Usługodawcy należą się odsetki i rekompensata za koszty odzyskiwania należności

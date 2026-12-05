@@ -14,7 +14,7 @@ export const telHref = `tel:${CONTACT.phone.replace(/\s/g, '')}`;
 export const PRICING = {
   oneTime: '5 500 zł',
   monthly: '450 zł',
-  yearlyFee: '800–1000 zł',
+  driverAppFee: '800–1000 zł', // rocznie, tylko za aplikację kierowcy na telefon
   note: 'Obecnie bez płatności online: wycenę i uruchomienie ustalamy po kontakcie. Kwoty informacyjne, szczegóły (VAT, zakres) w rozmowie.',
 };
 
@@ -38,7 +38,7 @@ export const PLAN_ROWS = [
   { label: 'Zamówienia na mapie, pilność kolorem, import i eksport CSV', basic: true, premium: true },
   { label: 'Planowanie tras „Zaplanuj mi”: najkrótsza kolejność, godziny, powrót do siedziby', basic: true, premium: true },
   { label: 'Panel kierowcy w przeglądarce telefonu', basic: true, premium: true },
-  { label: 'Aplikacja kierowcy na Androida i iPhone’a (w przygotowaniu)', basic: true, premium: true },
+  { label: 'Aplikacja kierowcy na Androida i iPhone’a (w przygotowaniu, osobna opłata roczna)', basic: true, premium: true },
   { label: 'Dowód dostawy: zdjęcie i podpis klienta', basic: true, premium: true },
   { label: 'Integracja z Twoim sklepem lub ERP przez API', basic: true, premium: true },
   { label: 'GPS kierowcy na żywo (przy zablokowanym ekranie: w aplikacji, w przygotowaniu)', basic: false, premium: true },
@@ -64,8 +64,12 @@ export const FAQ = [
     a: 'Nie. Zarówno opłata jednorazowa, jak i abonament dają dostęp do działającej aplikacji. Program, jego kod i prawa do niego zostają u nas. Aplikacja się rozwija, więc funkcje mogą się zmieniać i być ulepszane.',
   },
   {
-    q: 'Jak długo mam dostęp po opłacie jednorazowej i co płacę później?',
-    a: 'Dostęp jest bezterminowy, a co najmniej przez rok go zapewniamy: jeśli zakończylibyśmy go wcześniej bez Twojej winy, zwracamy opłatę jednorazową. Do tego dochodzi roczna opłata administracyjna 800–1000 zł, zależnie od natężenia korzystania. Pokrywa utrzymanie aplikacji i opłaty z nią związane.',
+    q: 'Jak długo mam dostęp po opłacie jednorazowej?',
+    a: 'Dostęp jest bezterminowy, a co najmniej przez rok go zapewniamy: jeśli zakończylibyśmy go wcześniej bez Twojej winy, zwracamy opłatę jednorazową.',
+  },
+  {
+    q: 'Ile kosztuje aplikacja kierowcy na telefon?',
+    a: 'Aplikacja nie jest jeszcze skończona. Gdy będzie gotowa, korzystanie z niej to 800–1000 zł rocznie, zależnie od natężenia korzystania. Opłata obejmuje administrację i opłaty związane z aplikacjami. Panel kierowcy w przeglądarce jej nie wymaga.',
   },
   {
     q: 'Czy muszę płacić od razu?',
