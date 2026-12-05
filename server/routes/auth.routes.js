@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Company = require('../models/Company');
+const { TERMS_VERSION } = require('../lib/terms');
 
 const router = express.Router();
 
@@ -29,12 +30,15 @@ async function signToken(user) {
 
 router.post('/register', async (req, res, next) => {
   try {
-    const { email, password, fullName } = req.body;
+    const { email, password, fullName, termsVersion } = req.body;
     if (!email || !password) {
       return res.status(400).json({ error: 'Email i hasło są wymagane' });
     }
     if (password.length < 6) {
       return res.status(400).json({ error: 'Hasło musi mieć min. 6 znaków' });
+    }
+    if (termsVersion !== TERMS_VERSION) {
+      return res.status(400).json({ error: 'Zaakceptuj aktualny regulamin (odśwież stronę, jeśli nie widzisz pola)' });
     }
     const existing = await User.findOne({ email: email.toLowerCase() });
     if (existing) return res.status(409).json({ error: 'Użytkownik już istnieje' });
@@ -44,6 +48,8 @@ router.post('/register', async (req, res, next) => {
       email: email.toLowerCase(),
       passwordHash,
       fullName: fullName || '',
+      termsVersion,
+      termsAcceptedAt: new Date(),
     });
     const token = await signToken(user);
     res.status(201).json({ token, user: user.toPublicJSON() });

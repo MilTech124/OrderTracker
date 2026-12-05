@@ -3,6 +3,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { HeroRouteArt } from '../ui/Illustrations.jsx';
 import { Wordmark } from '../ui/Logo.jsx';
 import { ThemeToggle } from '../ui/ThemeToggle.jsx';
+import { Link } from 'react-router-dom';
 
 /** Układ ekranów logowania/rejestracji: po lewej ilustracja trasy na żółci, po prawej formularz. */
 export default function AuthLayout({ title, subtitle, children, footer }) {
@@ -37,6 +38,10 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
             <div className="mt-3 h-[3px] w-14 bg-signal ring-1 ring-ink" />
             <div className="mt-7">{children}</div>
             {footer && <div className="mt-6 space-y-2 text-sm text-slate-600">{footer}</div>}
+            <p className="mt-6 space-x-4 text-xs text-slate-500">
+              <Link to="/regulamin" className="link">Regulamin</Link>
+              <Link to="/polityka-prywatnosci" className="link">Polityka prywatności</Link>
+            </p>
           </div>
         </div>
       </div>

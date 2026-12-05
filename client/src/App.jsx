@@ -21,6 +21,7 @@ import DriverDashboard from './pages/driver/DriverDashboard.jsx';
 import DriverActiveRoute from './pages/driver/DriverActiveRoute.jsx';
 import IntegrationPage from './pages/IntegrationPage.jsx';
 import PrivacyPolicy from './pages/PrivacyPolicy.jsx';
+import Terms from './pages/Terms.jsx';
 import Landing from './pages/Landing.jsx';
 
 function HomeRedirect() {
@@ -78,6 +79,7 @@ export default function App() {
           {/* Publiczna strona z instrukcją integracji API — bez logowania */}
           <Route path="/integracja" element={<IntegrationPage />} />
           <Route path="/polityka-prywatnosci" element={<PrivacyPolicy />} />
+          <Route path="/regulamin" element={<Terms />} />
 
           <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
           <Route path="/register" element={user ? <Navigate to="/" replace /> : <Register />} />

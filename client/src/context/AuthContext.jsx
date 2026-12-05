@@ -48,10 +48,10 @@ export function AuthProvider({ children }) {
     }
   }
 
-  async function signUp(email, password, fullName) {
+  async function signUp(email, password, fullName, termsVersion) {
     setLoading(true);
     try {
-      const { data } = await api.post('/auth/register', { email, password, fullName });
+      const { data } = await api.post('/auth/register', { email, password, fullName, termsVersion });
       localStorage.setItem('token', data.token);
       setUser(decodeUser(data.token));
       return data.user;

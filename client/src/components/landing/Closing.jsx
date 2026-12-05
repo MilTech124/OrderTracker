@@ -22,7 +22,7 @@ export function Pricing() {
   return (
     <section id="cennik" className="scroll-mt-16 bg-surface">
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
-        <h2 className={`${H2} text-ink`}>Dwa sposoby zakupu. Zaczynamy od rozmowy.</h2>
+        <h2 className={`${H2} text-ink`}>Dwa sposoby płacenia za dostęp. Zaczynamy od rozmowy.</h2>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-slate-600">{PRICING.note}</p>
 
         <div className="mt-10 grid gap-5 md:grid-cols-2">
@@ -32,7 +32,7 @@ export function Pricing() {
               <span className="num text-[3.4rem] leading-none text-ink">{PRICING.oneTime}</span>
             </p>
             <p className="mt-3 text-[15px] leading-relaxed text-slate-600">
-              Jedna opłata za program. Bez abonamentu, wdrożenie i uruchomienie konta firmy ustalamy razem.
+              Jedna opłata za dostęp do aplikacji, bez abonamentu. To nie jest zakup programu ani praw do niego, a okres dostępu nie jest gwarantowany. Wdrożenie ustalamy razem.
             </p>
             <a href={mailtoHref} className="btn btn-dark mt-6 min-h-[52px] gap-2 text-base">
               <Mail size={18} /> Napisz do nas
@@ -45,7 +45,7 @@ export function Pricing() {
               <span className="text-lg font-extrabold">/ miesiąc</span>
             </p>
             <p className="mt-3 text-[15px] font-semibold leading-relaxed">
-              Płacisz miesięcznie, możesz zacząć od jednego kierowcy i rosnąć razem z firmą.
+              Płacisz miesięcznie za dostęp, możesz zacząć od jednego kierowcy i rosnąć razem z firmą.
             </p>
             <Link to="/register" className="btn mt-6 min-h-[52px] gap-2 border-[#121212] bg-[#121212] text-base text-white hover:bg-[#2a2a2a]">
               Załóż konto <ArrowRight size={18} />
@@ -74,7 +74,10 @@ export function Pricing() {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-sm text-slate-500">Zakres planu w cenie ustalamy w rozmowie.</p>
+        <p className="mt-3 text-sm text-slate-500">
+          Zakres planu w cenie ustalamy w rozmowie. Aplikacja się rozwija, więc funkcje mogą się zmieniać. Oferta dla firm,
+          szczegóły w <Link to="/regulamin" className="link">regulaminie</Link>.
+        </p>
       </div>
     </section>
   );
@@ -146,6 +149,7 @@ export function Footer() {
               ['/register', 'Załóż konto'],
               ['/driver/login', 'Panel kierowcy'],
               ['/integracja', 'Integracja API'],
+              ['/regulamin', 'Regulamin'],
               ['/polityka-prywatnosci', 'Polityka prywatności'],
             ].map(([to, label]) => (
               <li key={to}>

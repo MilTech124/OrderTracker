@@ -7,6 +7,9 @@ const userSchema = new mongoose.Schema(
     fullName: { type: String, default: '' },
     role: { type: String, enum: ['superadmin', 'admin', 'user'], default: 'user' },
     companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', default: null },
+    // Dowód akceptacji regulaminu przy samodzielnej rejestracji (konta tworzone przez admina: null).
+    termsVersion: { type: String, default: null },
+    termsAcceptedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

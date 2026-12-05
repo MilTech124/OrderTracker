@@ -57,6 +57,10 @@ export const FAQ = [
     a: 'Liczba przystanków nie jest ograniczona. Kierowca jedzie do jednego po drugim, a nawigację otwiera w Google Maps, Waze lub Apple Maps jednym dotknięciem.',
   },
   {
+    q: 'Czy kupuję program na własność?',
+    a: 'Nie. Zarówno opłata jednorazowa, jak i abonament dają dostęp do działającej aplikacji. Program, jego kod i prawa do niego zostają u nas. Aplikacja się rozwija, więc funkcje mogą się zmieniać i być ulepszane.',
+  },
+  {
     q: 'Czy muszę płacić od razu?',
     a: 'Nie. Obecnie nie ma płatności online. Piszesz do nas, ustalamy zakres i cenę, a potem uruchamiamy konto Twojej firmy.',
   },

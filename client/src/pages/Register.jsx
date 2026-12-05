@@ -3,12 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import AuthLayout, { PasswordField } from '../components/Layout/AuthLayout.jsx';
+import { TERMS_VERSION } from '../lib/legal.js';
 
 export default function Register() {
   const { user, signUp, loading } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: '', password: '', fullName: '' });
   const [error, setError] = useState('');
+  const [accepted, setAccepted] = useState(false);
 
   // Gdy user pojawi się w kontekście (po udanej rejestracji) → nawiguj
   useEffect(() => {
@@ -25,7 +27,7 @@ export default function Register() {
     e.preventDefault();
     setError('');
     try {
-      await signUp(form.email, form.password, form.fullName);
+      await signUp(form.email, form.password, form.fullName, accepted ? TERMS_VERSION : null);
       // nawigacja obsługiwana przez useEffect powyżej
     } catch (err) {
       const msg = err.response?.data?.error || err.message || 'Błąd rejestracji';
@@ -77,6 +79,21 @@ export default function Register() {
             onChange={update('password')}
           />
         </div>
+        <label className="flex items-start gap-3 text-sm leading-snug text-slate-600">
+          <input
+            type="checkbox"
+            required
+            checked={accepted}
+            onChange={(e) => setAccepted(e.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0"
+          />
+          <span>
+            Akceptuję <Link to="/regulamin" target="_blank" className="link font-bold">regulamin</Link> wraz z umową
+            powierzenia danych i oświadczam, że działam w celu zawodowym (jako firma lub w jej imieniu). Wiem, że dostaję
+            dostęp do usługi, a nie program ani prawa do niego. Informacje o danych:{' '}
+            <Link to="/polityka-prywatnosci" target="_blank" className="link font-bold">polityka prywatności</Link>.
+          </span>
+        </label>
         {error && (
           <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700">
             {error}
