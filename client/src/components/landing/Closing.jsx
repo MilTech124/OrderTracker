@@ -18,6 +18,20 @@ function Cell({ on }) {
   );
 }
 
+/** Oba plany uruchamiamy po kontakcie, więc karty mają te same dwa przyciski. */
+function PlanContact({ primary, secondary }) {
+  return (
+    <div className="mt-auto flex flex-wrap gap-3 pt-6">
+      <a href={mailtoHref} className={`btn min-h-[52px] grow gap-2 whitespace-nowrap text-base ${primary}`}>
+        <Mail size={18} aria-hidden="true" /> Napisz do nas
+      </a>
+      <a href={telHref} className={`btn min-h-[52px] grow gap-2 whitespace-nowrap text-base ${secondary}`}>
+        <Phone size={18} aria-hidden="true" /> {CONTACT.phone}
+      </a>
+    </div>
+  );
+}
+
 export function Pricing() {
   return (
     <section id="cennik" className="scroll-mt-16 bg-surface">
@@ -35,14 +49,7 @@ export function Pricing() {
               Jedna opłata za dostęp do aplikacji, bez miesięcznego abonamentu. Dostęp zapewniamy co najmniej przez rok,
               w przeciwnym razie zwracamy tę kwotę. Wdrożenie ustalamy razem.
             </p>
-            <div className="mt-auto grid gap-3 pt-6 sm:grid-cols-2">
-              <a href={mailtoHref} className="btn btn-dark min-h-[52px] gap-2 text-base">
-                <Mail size={18} aria-hidden="true" /> Napisz do nas
-              </a>
-              <a href={telHref} className="btn min-h-[52px] gap-2 whitespace-nowrap border-ink text-base text-ink">
-                <Phone size={18} aria-hidden="true" /> {CONTACT.phone}
-              </a>
-            </div>
+            <PlanContact primary="btn-dark" secondary="border-ink text-ink" />
           </Reveal>
           <Reveal as="article" delay={140} className="flex flex-col rounded-xl border-2 border-ink bg-[#FFD500] p-6 text-[#121212]">
             <h3 className="text-sm font-extrabold uppercase tracking-[0.1em] [font-stretch:80%]">Abonament</h3>
@@ -53,11 +60,7 @@ export function Pricing() {
             <p className="mt-3 text-[15px] font-semibold leading-relaxed">
               Płacisz miesięcznie za dostęp, możesz zacząć od jednego kierowcy i rosnąć razem z firmą.
             </p>
-            <div className="mt-auto grid pt-6">
-              <Link to="/register" className="btn min-h-[52px] gap-2 border-[#121212] bg-[#121212] text-base text-white hover:bg-[#2a2a2a]">
-                Załóż konto <ArrowRight size={18} />
-              </Link>
-            </div>
+            <PlanContact primary="border-[#121212] bg-[#121212] text-white hover:bg-[#2a2a2a]" secondary="border-[#121212] bg-transparent text-[#121212] hover:bg-white/40" />
           </Reveal>
         </div>
 
