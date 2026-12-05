@@ -40,7 +40,15 @@ export default defineConfig({
       workbox: {
         // precache UI; mapy (kafelki OSM) zostają sieciowe — bez agresywnego cache
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
-        navigateFallbackDenylist: [/^\/api/],
+        navigateFallbackDenylist: [/^\/api/, /^\/admin(?:[/?]|$)/],
+        runtimeCaching: [
+          {
+            urlPattern: ({ request, url, sameOrigin }) =>
+              sameOrigin && request.mode === 'navigate' && /^\/admin(?:\/|$)/.test(url.pathname),
+            handler: 'NetworkOnly',
+            options: { precacheFallback: { fallbackURL: '/index.html' } },
+          },
+        ],
       },
     }),
   ],

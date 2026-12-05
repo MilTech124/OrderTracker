@@ -38,7 +38,7 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   // klasy statusów składane dynamicznie (`badge-${status}`) — Tailwind ich nie wykryje sam
   safelist: [
-    'badge-nowe', 'badge-w_trakcie', 'badge-w_trasie', 'badge-dostarczone', 'badge-anulowane',
+    'badge-nowe', 'badge-w_trakcie', 'badge-w_trasie', 'badge-reklamacja', 'badge-dostarczone', 'badge-anulowane',
     'badge-zaplanowana', 'badge-w_realizacji', 'badge-zakonczona', 'badge-anulowana',
   ],
   darkMode: ['selector', '[data-theme="dark"]'],
