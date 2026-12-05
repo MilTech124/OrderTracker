@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import LegalPage, { H, Mail, P, UL } from '../components/Layout/LegalPage.jsx';
+import LegalPage, { H, Mail, P, Phone, UL } from '../components/Layout/LegalPage.jsx';
 import { PROVIDER } from '../lib/legal.js';
 
 // Polityka ma opisywać to, co aplikacja faktycznie robi. Nowy dostawca zewnętrzny, nowe dane albo zmiana
@@ -11,10 +11,10 @@ export default function PrivacyPolicy() {
       <H>1. Kto jest administratorem danych</H>
       <P>
         Administratorem danych osobowych w opisanych niżej przypadkach jest <strong>{PROVIDER.name}</strong>,
-        {' '}{PROVIDER.address}, NIP {PROVIDER.nip}, e-mail: <Mail />. W sprawach danych osobowych pisz na ten adres. Nie
+        {' '}{PROVIDER.address}, NIP {PROVIDER.nip}, e-mail: <Mail />, telefon: <Phone />. W sprawach danych osobowych pisz na ten adres. Nie
         wyznaczyliśmy inspektora ochrony danych.
       </P>
-      <P>Polityka obejmuje stronę internetową, aplikację w przeglądarce, panel kierowcy i aplikację kierowcy na telefon.</P>
+      <P>Polityka obejmuje stronę internetową, aplikację w przeglądarce, panel kierowcy i aplikację kierowcy na telefon (w przygotowaniu).</P>
 
       <H>2. Dwie role: administrator i podmiot przetwarzający</H>
       <P>
@@ -67,7 +67,7 @@ export default function PrivacyPolicy() {
       <UL>
         <li>
           <strong>Lokalizacja GPS</strong> (pozycja, dokładność, prędkość, kierunek, godzina) jest przekazywana tylko podczas
-          rozpoczętej trasy, w planie z funkcją śledzenia. Aplikacja na telefon może ją zbierać także w tle i przy
+          rozpoczętej trasy, w planie z funkcją śledzenia. Aplikacja na telefon (po jej udostępnieniu) może ją zbierać także w tle i przy
           zablokowanym ekranie, po udzieleniu zgody w systemie telefonu. Lokalizacja może też pochodzić z lokalizatora
           zamontowanego w pojeździe. Zgodę systemową można cofnąć w ustawieniach telefonu.
         </li>

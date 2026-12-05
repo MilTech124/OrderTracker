@@ -113,6 +113,11 @@ export function DriverApp() {
           </p>
         </div>
 
+        <p className="mt-8 max-w-3xl rounded-lg border-2 border-[#FFD500] px-4 py-3 text-[15px] font-semibold leading-relaxed">
+          <strong className="text-[#FFD500]">Aplikacja na telefon nie jest jeszcze skończona.</strong> Dziś kierowca
+          korzysta z panelu w przeglądarce telefonu. Poniżej widać, jak ma działać aplikacja.
+        </p>
+
         <div className="-mx-4 mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-8 sm:overflow-visible sm:px-0">
           {[
             ['phone-lista', 'Lista tras i trasa w realizacji', 'Jeden przycisk „Wróć do trasy” i pasek stanu śledzenia GPS.', ''],
@@ -132,8 +137,8 @@ export function DriverApp() {
         <ul className="mt-12 grid gap-x-10 gap-y-6 border-t border-white/15 pt-8 sm:grid-cols-2">
           {[
             ['Nawigacja bez limitu przystanków', 'Jedno dotknięcie otwiera Google Maps, Waze lub Apple Maps z celem kolejnego przystanku.'],
-            ['Działa bez zasięgu', 'Odhaczenia, zdjęcia, podpisy i pozycje GPS czekają w telefonie i wysyłają się same po powrocie internetu.'],
-            ['GPS także przy zablokowanym ekranie', 'Śledzenie w tle włącza się tylko podczas trasy, z widocznym powiadomieniem i zgodą kierowcy (plan Premium).'],
+            ['Bez zasięgu (w aplikacji)', 'Odhaczenia, zdjęcia, podpisy i pozycje GPS czekają w telefonie i wysyłają się same po powrocie internetu.'],
+            ['GPS przy zablokowanym ekranie (w aplikacji)', 'Śledzenie w tle włącza się tylko podczas trasy, z widocznym powiadomieniem i zgodą kierowcy (plan Premium).'],
             ['Kierowca wie, że to działa', 'Pasek stanu mówi wprost: śledzenie aktywne, brak sygnału, pozycje w kolejce albo błąd wysyłki.'],
           ].map(([lead, text]) => (
             <li key={lead}>
@@ -251,7 +256,7 @@ export function Fleet() {
       title="Cała flota na jednej mapie."
       lead="W planie Premium widzisz kierowców w drodze: gdzie są, jak idzie plan i kiedy dojadą do następnego przystanku."
       points={[
-        ['Pozycja na żywo z telefonu albo z auta', 'Źródłem jest aplikacja kierowcy lub lokalizator GPS w pojeździe (bramka Traccar).'],
+        ['Pozycja na żywo z telefonu albo z auta', 'Źródłem jest telefon kierowcy lub lokalizator GPS w pojeździe (bramka Traccar).'],
         ['ETA i opóźnienie względem planu', 'Pozostała droga i przewidywane godziny liczone na serwerze, odświeżane na bieżąco.'],
         ['Przyjazd wykrywany automatycznie', 'System sam zapisuje, że kierowca jest na miejscu, więc widać realny czas pobytu u klienta.'],
       ]}

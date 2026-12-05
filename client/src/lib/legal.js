@@ -9,7 +9,8 @@ export const PROVIDER = {
   address: 'Słopnice 124, 34-615 Słopnice',
   nip: '737 215 91 43',
   email: CONTACT.email,
+  phone: CONTACT.phone,
 };
 
-export const TERMS_VERSION = '2026-12-05';
+export const TERMS_VERSION = '2026-12-05-2';
 export const LEGAL_UPDATED = '5 grudnia 2026';

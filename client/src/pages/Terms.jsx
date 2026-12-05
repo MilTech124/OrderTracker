@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import LegalPage, { H, Mail, OL, P, UL } from '../components/Layout/LegalPage.jsx';
+import LegalPage, { H, Mail, OL, P, Phone, UL } from '../components/Layout/LegalPage.jsx';
 import { PROVIDER } from '../lib/legal.js';
 
 // Regulamin usługi (B2B). Model: sprzedajemy wyłącznie DOSTĘP do aplikacji (SaaS), nigdy program ani prawa do niego.
@@ -11,19 +11,21 @@ export default function Terms() {
     <LegalPage title="Regulamin usługi Order Tracker">
       <P>
         <strong>Najważniejsze w skrócie:</strong> sprzedajemy dostęp do działającej usługi internetowej, a nie program,
-        jego kod ani prawa do niego. Dotyczy to także opłaty jednorazowej. Aplikacja się rozwija, więc jej funkcje
-        i wygląd mogą się zmieniać. Usługa jest przeznaczona dla firm. Wiążące są poniższe paragrafy.
+        jego kod ani prawa do niego. Dotyczy to także opłaty jednorazowej, przy której zapewniamy dostęp przez co
+        najmniej 12 miesięcy i pobieramy roczną opłatę administracyjną. Aplikacja się rozwija, więc jej funkcje i wygląd
+        mogą się zmieniać, a aplikacja kierowcy na telefon jest jeszcze w przygotowaniu. Usługa jest przeznaczona dla
+        firm. Wiążące są poniższe paragrafy.
       </P>
 
       <H id="postanowienia">§ 1. Usługodawca i zakres regulaminu</H>
       <OL>
         <li>
-          Usługodawcą jest <strong>{PROVIDER.name}</strong>, {PROVIDER.address}, NIP {PROVIDER.nip}, e-mail: <Mail />{' '}
-          (dalej: „Usługodawca”).
+          Usługodawcą jest <strong>{PROVIDER.name}</strong>, {PROVIDER.address}, NIP {PROVIDER.nip}, e-mail: <Mail />,
+          telefon: <Phone /> (dalej: „Usługodawca”).
         </li>
         <li>
           Regulamin określa zasady świadczenia usług drogą elektroniczną w ramach Order Tracker: aplikacji w przeglądarce,
-          panelu kierowcy, aplikacji kierowcy na telefon oraz interfejsów API (dalej łącznie: „Usługa” lub „Aplikacja”).
+          panelu kierowcy, aplikacji kierowcy na telefon (w przygotowaniu, § 5 ust. 1) oraz interfejsów API (dalej łącznie: „Usługa” lub „Aplikacja”).
         </li>
         <li>
           Integralną częścią regulaminu jest <a className="link" href="#powierzenie">załącznik — umowa powierzenia przetwarzania danych</a>.
@@ -151,6 +153,12 @@ export default function Terms() {
       <H id="dzialanie">§ 5. Działanie Usługi i jej ograniczenia</H>
       <OL>
         <li>
+          <strong>Aplikacja kierowcy na telefon nie jest jeszcze ukończona.</strong> Do czasu jej udostępnienia kierowcy
+          korzystają z panelu kierowcy w przeglądarce, a funkcje wymagające aplikacji na telefon (m.in. śledzenie GPS
+          w tle i przy zablokowanym ekranie) nie są dostępne. Usługodawca nie gwarantuje terminu jej ukończenia. Brak tej
+          aplikacji do czasu udostępnienia nie stanowi wady Usługi.
+        </li>
+        <li>
           Usługodawca dokłada starań, aby Usługa działała poprawnie, ale <strong>nie gwarantuje jej nieprzerwanego ani
           bezbłędnego działania</strong> i nie udziela gwarancji poziomu dostępności (SLA), o ile nie uzgodniono jej
           odrębnie na piśmie. Mogą występować przerwy techniczne, aktualizacje i awarie.
@@ -242,11 +250,23 @@ export default function Terms() {
           odbywają się na podstawie faktury, w terminie na niej wskazanym.
         </li>
         <li>
-          <strong>Opłata jednorazowa</strong> jest ceną dostępu do Usługi na czas nieoznaczony, bez dalszych okresowych
-          opłat za objęty nią zakres. <strong>Nie gwarantuje dostępu przez określony czas ani dożywotnio</strong>, nie
-          obejmuje własności programu i nie obejmuje nowych płatnych modułów ani prac na zamówienie, chyba że oferta
+          <strong>Opłata jednorazowa</strong> jest ceną dostępu do Usługi na czas nieoznaczony.{' '}
+          <strong>Usługodawca zapewnia ten dostęp przez co najmniej 12 miesięcy od jego uruchomienia.</strong> Jeżeli
+          przed upływem tego czasu zakończy świadczenie Usługi lub wypowie umowę z przyczyn niezawinionych przez Klienta,
+          zwróci opłatę jednorazową w całości w terminie 14 dni od zakończenia dostępu. Opłata nie gwarantuje dostępu
+          dożywotnio, nie obejmuje własności programu ani nowych płatnych modułów i prac na zamówienie, chyba że oferta
           stanowi inaczej. Usługodawca może wypowiedzieć taką umowę lub zakończyć świadczenie Usługi z zachowaniem
-          6-miesięcznego okresu wypowiedzenia. Opłata nie podlega wtedy zwrotowi.
+          6-miesięcznego okresu wypowiedzenia. Jeżeli dostęp kończy się po upływie 12 miesięcy, opłata nie podlega
+          zwrotowi.
+        </li>
+        <li>
+          <strong>Roczna opłata administracyjna.</strong> Przy opłacie jednorazowej Klient płaci dodatkowo za każde
+          kolejne 12 miesięcy dostępu, począwszy od jego uruchomienia, opłatę w wysokości{' '}
+          <strong>od 800 do 1000 zł rocznie</strong>, zależnie od natężenia korzystania z Usługi (ruchu), o ile oferta nie
+          stanowi inaczej. Obejmuje ona administrację i utrzymanie Usługi, w tym serwery, bazę danych, usługi map oraz
+          opłaty związane z aplikacjami. Kwotę na dany okres Usługodawca wskazuje w ofercie lub na fakturze. O zmianie
+          tego przedziału zawiadamia co najmniej 30 dni przed nowym okresem; Klient, który się nie zgadza, może
+          wypowiedzieć umowę przed jego rozpoczęciem.
         </li>
         <li>
           <strong>Abonament</strong> jest płatny za miesięczne okresy rozliczeniowe. Niewykorzystywanie Usługi nie zwalnia
@@ -255,8 +275,8 @@ export default function Terms() {
         </li>
         <li>
           Opłaty zapłacone nie podlegają zwrotowi, w tym za rozpoczęty okres rozliczeniowy, chyba że regulamin, umowa lub
-          bezwzględnie obowiązujące przepisy stanowią inaczej. Jeżeli Usługodawca wypowie umowę abonamentową bez winy
-          Klienta, zwróci opłatę za niewykorzystany czas.
+          bezwzględnie obowiązujące przepisy stanowią inaczej. Jeżeli Usługodawca wypowie umowę bez winy Klienta, zwróci
+          opłatę abonamentową lub roczną opłatę administracyjną za niewykorzystany czas.
         </li>
         <li>
           W razie opóźnienia w płatności Usługodawcy należą się odsetki i rekompensata za koszty odzyskiwania należności
@@ -290,7 +310,7 @@ export default function Terms() {
       <P>
         Usługodawca może w niezbędnym zakresie zawiesić dostęp, zablokować klucz API lub usunąć treść, gdy wymaga tego
         bezpieczeństwo Usługi lub danych, przepis, żądanie organu, uzasadnione podejrzenie naruszenia regulaminu albo
-        opóźnienie w płatności na zasadach § 8 ust. 5. Poinformuje o tym Klienta wraz z przyczyną, o ile prawo na to
+        opóźnienie w płatności na zasadach § 8 ust. 6. Poinformuje o tym Klienta wraz z przyczyną, o ile prawo na to
         pozwala. Zawieszenie z przyczyn leżących po stronie Klienta nie zwalnia z opłat.
       </P>
 
@@ -312,7 +332,7 @@ export default function Terms() {
         <li>
           Eksportowi podlegają dane wprowadzone przez Klienta i powstałe z jego korzystania z Usługi: zamówienia, trasy
           i przystanki, kierowcy, pojazdy, użytkownicy (bez haseł), ustawienia firmy oraz — jeśli nie zostały jeszcze
-          usunięte zgodnie z § 5 ust. 6 — ślady GPS i dowody dostawy. Zamówienia można eksportować samodzielnie do CSV;
+          usunięte zgodnie z § 5 ust. 7 — ślady GPS i dowody dostawy. Zamówienia można eksportować samodzielnie do CSV;
           pozostałe dane Usługodawca przekazuje na żądanie w powszechnie używanym formacie nadającym się do odczytu
           maszynowego (np. CSV, JSON i pliki graficzne).
         </li>

@@ -1,12 +1,12 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Mail, MapPin, Smartphone, WifiOff } from 'lucide-react';
+import { ArrowRight, Hammer, Mail, MapPin, Smartphone } from 'lucide-react';
 import { BOARD_ROWS, mailtoHref } from './content.js';
 import { DepartureBoard, Magnetic, PhoneFrame, ScreenFrame } from './parts.jsx';
 
 const FACTS = [
-  { Icon: Smartphone, text: 'Android i iPhone' },
-  { Icon: WifiOff, text: 'Działa bez zasięgu' },
+  { Icon: Smartphone, text: 'Panel kierowcy w telefonie' },
+  { Icon: Hammer, text: 'Aplikacja na telefon w przygotowaniu' },
   { Icon: MapPin, text: 'GPS na żywo' },
 ];
 
@@ -40,7 +40,7 @@ export default function Hero() {
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/80">
             Układasz trasę jednym kliknięciem, kierowca jedzie z jednym dużym przyciskiem pod kciuk, a Ty widzisz
-            postęp, godziny i dowód dostawy. Panel, aplikacja i mapa floty w jednym narzędziu.
+            postęp, godziny i dowód dostawy. Panel dyspozytora, panel kierowcy i mapa floty w jednym narzędziu.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Magnetic>

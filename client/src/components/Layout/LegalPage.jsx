@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { Wordmark } from '../ui/Logo.jsx';
 import { LEGAL_UPDATED, PROVIDER } from '../../lib/legal.js';
+import { telHref } from '../landing/content.js';
 
 /** Wspólny układ dokumentów prawnych (regulamin, polityka prywatności). */
 export default function LegalPage({ title, children }) {
@@ -34,7 +35,7 @@ export default function LegalPage({ title, children }) {
       <footer className="border-t border-slate-200 bg-surface">
         <div className="max-w-6xl mx-auto px-4 py-6 text-center text-sm text-slate-500">
           <p>
-            Order Tracker · {PROVIDER.short} · <a className="link" href={`mailto:${PROVIDER.email}`}>{PROVIDER.email}</a>
+            Order Tracker · {PROVIDER.short} · <Phone /> · <Mail />
           </p>
           <p className="mt-2 space-x-4">
             <Link className="link" to="/regulamin">Regulamin</Link>
@@ -61,6 +62,10 @@ export function UL({ children }) {
 /** Ustępy paragrafu: numerowana lista. */
 export function OL({ children }) {
   return <ol className="mt-2 list-decimal space-y-2 pl-5">{children}</ol>;
+}
+
+export function Phone() {
+  return <a className="link whitespace-nowrap" href={telHref}>{PROVIDER.phone}</a>;
 }
 
 export function Mail() {

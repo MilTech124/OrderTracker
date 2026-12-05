@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Mail, Minus } from 'lucide-react';
+import { ArrowRight, Check, Mail, Minus, Phone } from 'lucide-react';
 import { Wordmark } from '../ui/Logo.jsx';
-import { CONTACT, FAQ, PLAN_ROWS, PRICING, mailtoHref } from './content.js';
+import { CONTACT, FAQ, PLAN_ROWS, PRICING, mailtoHref, telHref } from './content.js';
 import { Magnetic, Reveal } from './parts.jsx';
 
 const H2 = 'text-[clamp(2.1rem,4.4vw,3.6rem)] font-extrabold leading-[1] tracking-[-0.025em] [font-stretch:80%] [text-wrap:balance]';
@@ -32,11 +32,26 @@ export function Pricing() {
               <span className="num text-[3.4rem] leading-none text-ink">{PRICING.oneTime}</span>
             </p>
             <p className="mt-3 text-[15px] leading-relaxed text-slate-600">
-              Jedna opłata za dostęp do aplikacji, bez abonamentu. To nie jest zakup programu ani praw do niego, a okres dostępu nie jest gwarantowany. Wdrożenie ustalamy razem.
+              Jedna opłata za dostęp do aplikacji, bez miesięcznego abonamentu. Dostęp zapewniamy co najmniej przez rok,
+              w przeciwnym razie zwracamy tę kwotę. Wdrożenie ustalamy razem.
             </p>
-            <a href={mailtoHref} className="btn btn-dark mt-6 min-h-[52px] gap-2 text-base">
-              <Mail size={18} /> Napisz do nas
-            </a>
+            <div className="mt-4 rounded-lg border border-slate-300 bg-surface p-4">
+              <p className="text-ink">
+                <span className="num text-2xl">+ {PRICING.yearlyFee}</span> <span className="font-extrabold">rocznie</span>
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                Opłata administracyjna: utrzymanie aplikacji (serwery, baza danych, mapy) i opłaty związane z aplikacjami.
+                Kwota zależy od natężenia korzystania.
+              </p>
+            </div>
+            <div className="mt-auto grid gap-3 pt-6 sm:grid-cols-2">
+              <a href={mailtoHref} className="btn btn-dark min-h-[52px] gap-2 text-base">
+                <Mail size={18} aria-hidden="true" /> Napisz do nas
+              </a>
+              <a href={telHref} className="btn min-h-[52px] gap-2 whitespace-nowrap border-ink text-base text-ink">
+                <Phone size={18} aria-hidden="true" /> {CONTACT.phone}
+              </a>
+            </div>
           </Reveal>
           <Reveal as="article" delay={140} className="flex flex-col rounded-xl border-2 border-ink bg-[#FFD500] p-6 text-[#121212]">
             <h3 className="text-sm font-extrabold uppercase tracking-[0.1em] [font-stretch:80%]">Abonament</h3>
@@ -47,9 +62,11 @@ export function Pricing() {
             <p className="mt-3 text-[15px] font-semibold leading-relaxed">
               Płacisz miesięcznie za dostęp, możesz zacząć od jednego kierowcy i rosnąć razem z firmą.
             </p>
-            <Link to="/register" className="btn mt-6 min-h-[52px] gap-2 border-[#121212] bg-[#121212] text-base text-white hover:bg-[#2a2a2a]">
-              Załóż konto <ArrowRight size={18} />
-            </Link>
+            <div className="mt-auto grid pt-6">
+              <Link to="/register" className="btn min-h-[52px] gap-2 border-[#121212] bg-[#121212] text-base text-white hover:bg-[#2a2a2a]">
+                Załóż konto <ArrowRight size={18} />
+              </Link>
+            </div>
           </Reveal>
         </div>
 
@@ -112,7 +129,7 @@ export function CtaBand() {
           Następna dostawa niech będzie na tablicy.
         </h2>
         <p className="mx-auto mt-5 max-w-xl text-lg font-semibold">
-          Załóż konto i dodaj pierwsze zamówienia albo napisz do nas, a pomożemy uruchomić firmę.
+          Załóż konto i dodaj pierwsze zamówienia albo napisz lub zadzwoń, a pomożemy uruchomić firmę.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Magnetic>
@@ -123,6 +140,11 @@ export function CtaBand() {
           <Magnetic>
             <a href={mailtoHref} className="btn min-h-[56px] gap-2 border-[#121212] bg-transparent px-7 text-base text-[#121212] hover:bg-white/40">
               <Mail size={18} /> Napisz do nas
+            </a>
+          </Magnetic>
+          <Magnetic>
+            <a href={telHref} className="btn min-h-[56px] gap-2 border-[#121212] bg-transparent px-7 text-base text-[#121212] hover:bg-white/40">
+              <Phone size={18} aria-hidden="true" /> {CONTACT.phone}
             </a>
           </Magnetic>
         </div>
@@ -138,7 +160,7 @@ export function Footer() {
         <div>
           <Wordmark size={38} />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-white/70">
-            Zamówienia, trasy i kierowcy w jednym narzędziu. Planowanie, aplikacja na telefon, dowód dostawy i mapa floty.
+            Zamówienia, trasy i kierowcy w jednym narzędziu. Planowanie, panel kierowcy, dowód dostawy i mapa floty.
           </p>
         </div>
         <nav aria-label="Odnośniki" className="text-sm">
@@ -162,13 +184,15 @@ export function Footer() {
           <p className="text-xs font-extrabold uppercase tracking-[0.1em] text-white/60 [font-stretch:80%]">Kontakt</p>
           <ul className="mt-3 space-y-1">
             <li>
-              <a href={mailtoHref} className="inline-flex min-h-[40px] items-center font-bold text-white/85 hover:text-[#FFD500]">{CONTACT.email}</a>
+              <a href={telHref} className="inline-flex min-h-[40px] items-center gap-2 font-bold text-white/85 hover:text-[#FFD500]">
+                <Phone size={16} className="text-[#FFD500]" aria-hidden="true" /> {CONTACT.phone}
+              </a>
             </li>
-            {CONTACT.phone ? (
-              <li>
-                <a href={`tel:${CONTACT.phone.replace(/\s/g, '')}`} className="inline-flex min-h-[40px] items-center font-bold text-white/85 hover:text-[#FFD500]">{CONTACT.phone}</a>
-              </li>
-            ) : null}
+            <li>
+              <a href={mailtoHref} className="inline-flex min-h-[40px] items-center gap-2 font-bold text-white/85 hover:text-[#FFD500]">
+                <Mail size={16} className="text-[#FFD500]" aria-hidden="true" /> {CONTACT.email}
+              </a>
+            </li>
           </ul>
         </div>
       </div>
