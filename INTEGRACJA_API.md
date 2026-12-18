@@ -105,12 +105,14 @@ Wysyłasz obiekt JSON z poniższymi polami. **Tylko `title` jest wymagane.**
 | `address` | **zalecane** | string | `""` | Ulica i numer, np. `"ul. Marszałkowska 10"`. Ważne dla geokodowania. |
 | `country` | nie | string | `"pl"` | Kod kraju (ISO 3166-1 alfa-2), np. `"pl"`, `"de"`, `"cz"`. |
 | `deliveryDate` | nie | string (data ISO) | — | Planowana data dostawy, np. `"2026-08-15"`. |
-| `details` | nie | string | `""` | Dowolne uwagi. |
+| `details` | nie | string | `""` | Opis i uwagi do zamówienia. Lista wyświetla tekst pod przyciskiem „Szczegóły zamówienia” z zachowaniem podziału na wiersze. |
 | `status` | nie | string | `"nowe"` | Początkowy status. Wartość `reklamacja` oznacza „Reklamacje” i udostępnia zamówienie do planowania tras. |
 | `submittedByName` | nie | string | `""` | Nazwa pracownika, który wysłał zamówienie. Na liście pojawia się jako „Wysłał(a)”. Maksymalnie 120 znaków. Pole służy wyłącznie do wyświetlania. |
 | `amount` | nie | number | `null` | Kwota zamówienia (np. `149.90`). |
 | `serviceMinutes` | nie | number (0–600) | `null` | Przybliżony czas pobytu u klienta w minutach (np. `90` dla montażu). Gdy pominięty, planer trasy używa domyślnego czasu pobytu z Ustawień firmy. |
 | `lat`, `lng` | nie | number | automatycznie | Współrzędne GPS. **Pomiń** — serwer sam ustala z adresu. |
+
+Partnerstal przekazuje w `details` numer PST, szerokość i głębokość garażu, typ dachu, kolory oraz liczbę i typy bram. Użyj sekwencji `\n` w JSON, aby rozdzielić parametry i uwagi na osobne wiersze. W wydruku zapisanej trasy ten opis pojawia się w kolumnie „Uwagi” przy danym przystanku.
 
 ### Minimalne zamówienie (tylko wymagane pole)
 

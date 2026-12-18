@@ -294,7 +294,7 @@ export default function IntegrationPage() {
                     ['address', 'zalecane', 'string', 'Ulica i numer — do geokodowania'],
                     ['country', 'nie', 'string', 'Kod kraju ISO, domyślnie „pl"'],
                     ['deliveryDate', 'nie', 'data ISO', 'Data dostawy, np. „2026-08-15"'],
-                    ['details', 'nie', 'string', 'Uwagi'],
+                    ['details', 'nie', 'string', 'Tekst wyświetlany pod przyciskiem „Szczegóły zamówienia” na liście'],
                     ['amount', 'nie', 'number', 'Kwota, np. 149.90'],
                     ['serviceMinutes', 'nie', 'number', 'Czas pobytu u klienta w minutach (0–600), np. 90 dla montażu'],
                     ['lat, lng', 'nie', 'number', 'POMIŃ — serwer sam ustala z adresu'],
@@ -313,6 +313,11 @@ export default function IntegrationPage() {
                 </tbody>
               </table>
             </div>
+
+            <p className="mt-4 text-sm text-slate-600">
+              Partnerstal przekazuje w <code>details</code> parametry garażu i uwagi.
+              Znaki nowego wiersza w opisie są zachowane po rozwinięciu szczegółów zamówienia. W wydruku zapisanej trasy opis pojawia się w kolumnie „Uwagi” przy danym przystanku.
+            </p>
 
             <p className="font-semibold text-slate-800 mt-4 mb-1">Minimalne zamówienie:</p>
             <CodeBlock lang="json">{`{

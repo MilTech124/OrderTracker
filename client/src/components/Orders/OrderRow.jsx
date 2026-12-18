@@ -65,6 +65,7 @@ function OrderRowBase({ order, urgency, selected, editing, ownerName, onSelect, 
   const address = [order.address, [order.postalCode, order.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const hasAmount = order.amount != null && !Number.isNaN(Number(order.amount)) && order.amount !== '';
   const noPin = order.lat == null || order.lng == null;
+  const details = order.details?.trim();
 
   return (
     <li
@@ -153,6 +154,17 @@ function OrderRowBase({ order, urgency, selected, editing, ownerName, onSelect, 
           </div>
         </div>
       </div>
+      {details && (
+        <details className="group mx-3 mb-3 min-w-0 rounded border border-slate-200 sm:mx-4">
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-3 text-xs font-bold text-ink hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+            <ChevronDown size={16} aria-hidden="true" className="shrink-0 motion-safe:transition-transform group-open:rotate-180" />
+            Szczegóły zamówienia
+          </summary>
+          <p className="whitespace-pre-wrap break-words border-t border-slate-200 px-3 py-3 text-sm leading-relaxed text-ink">
+            {details}
+          </p>
+        </details>
+      )}
     </li>
   );
 }
