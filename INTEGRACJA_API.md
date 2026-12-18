@@ -112,7 +112,7 @@ Wysyłasz obiekt JSON z poniższymi polami. **Tylko `title` jest wymagane.**
 | `serviceMinutes` | nie | number (0–600) | `null` | Przybliżony czas pobytu u klienta w minutach (np. `90` dla montażu). Gdy pominięty, planer trasy używa domyślnego czasu pobytu z Ustawień firmy. |
 | `lat`, `lng` | nie | number | automatycznie | Współrzędne GPS. **Pomiń** — serwer sam ustala z adresu. |
 
-Partnerstal przekazuje w `details` numer PST, szerokość i głębokość garażu, typ dachu, kolory oraz liczbę i typy bram. Użyj sekwencji `\n` w JSON, aby rozdzielić parametry i uwagi na osobne wiersze. W wydruku zapisanej trasy ten opis pojawia się w kolumnie „Uwagi” przy danym przystanku.
+Partnerstal przekazuje w `details` numer PST, szerokość i głębokość garażu, kolor ścian, typ spadu oraz liczbę i typy bram. Użyj sekwencji `\n` w JSON, aby rozdzielić parametry i uwagi na osobne wiersze. W wydruku zapisanej trasy ten opis pojawia się w kolumnie „Uwagi” przy danym przystanku.
 
 ### Minimalne zamówienie (tylko wymagane pole)
 

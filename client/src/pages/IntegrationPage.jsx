@@ -315,7 +315,7 @@ export default function IntegrationPage() {
             </div>
 
             <p className="mt-4 text-sm text-slate-600">
-              Partnerstal przekazuje w <code>details</code> parametry garażu i uwagi.
+              Partnerstal przekazuje w <code>details</code> numer PST, szerokość i głębokość garażu, kolor ścian, typ spadu, liczbę i typy bram oraz uwagi do wysyłki.
               Znaki nowego wiersza w opisie są zachowane po rozwinięciu szczegółów zamówienia. W wydruku zapisanej trasy opis pojawia się w kolumnie „Uwagi” przy danym przystanku.
             </p>
 
