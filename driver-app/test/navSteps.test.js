@@ -42,8 +42,7 @@ test('upcomingStep: krok po bieżącym, a na końcu zostaje dojazd', () => {
 test('advanceStep: manewr za nami przesuwa krok, daleko od niego nie', () => {
   assert.equal(advanceStep(nav, 0, { lat: 52.0, lng: 21.0 }), 0); // 1. manewr ~1,1 km dalej
   assert.equal(advanceStep(nav, 0, { lat: 52.01, lng: 21.0001 }), 1); // tuż przy 1. manewrze
-  assert.equal(advanceStep(nav, 1, { lat: 52.01, lng: 21.00505 }), 2); // kolejny manewr; kroki mija się po kolei, bez przeskoków
-  assert.equal(advanceStep(nav, 0, { lat: 52.01, lng: 21.00505 }), 0);
+  assert.equal(advanceStep(nav, 1, { lat: 52.01, lng: 21.00505 }), 2); // kolejny manewr
   assert.equal(advanceStep(nav, 0, null), 0);
 });
 
@@ -83,4 +82,36 @@ test('buildMapUpdate: [lng,lat] z serwera → [lat,lng] dla mapy', () => {
   assert.deepEqual(u.route, [[52.2, 21.0], [52.3, 21.1]]);
   assert.deepEqual(u.stop, [52.3, 21.1]);
   assert.deepEqual(buildMapUpdate({ pos: null, nav: null, stop: null }), { pos: null, route: [], stop: null });
+});
+
+// Długa prosta: po uproszczeniu linii na serwerze zostają tylko końce odcinka (tu ~1,1 km).
+test('isOffRoute: na prostej między odległymi wierzchołkami to nadal trasa', () => {
+  const line = [[21.0, 52.0], [21.0, 52.01]];
+  assert.equal(isOffRoute(line, { lat: 52.005, lng: 21.0001 }), false);
+  assert.equal(isOffRoute(line, { lat: 52.005, lng: 21.003 }), true); // ~200 m w bok
+});
+
+test('advanceStep: przeskok GPS przez manewry nie zostawia nawigacji w tyle', () => {
+  assert.equal(advanceStep(nav, 0, { lat: 52.01, lng: 21.001 }), 1); // ~70 m za skrętem
+  assert.equal(advanceStep(nav, 0, { lat: 52.01, lng: 21.007 }), 2); // za dwoma
+  assert.equal(advanceStep(nav, 0, { lat: 52.005, lng: 21.0 }), 0); // jeszcze przed pierwszym
+});
+
+test('advanceStep: tam i z powrotem tą samą drogą nie zalicza manewrów z powrotu', () => {
+  const back = {
+    coordinates: [[21.0, 52.0], [21.0, 52.01], [21.0, 52.0]],
+    steps: [
+      { type: 'depart', location: [21.0, 52.0] },
+      { type: 'turn', modifier: 'uturn', location: [21.0, 52.01] },
+      { type: 'turn', modifier: 'left', location: [21.0, 52.003] },
+      { type: 'arrive', location: [21.0, 52.0] },
+    ],
+  };
+  assert.equal(advanceStep(back, 0, { lat: 52.005, lng: 21.0 }), 0);
+  assert.equal(advanceStep(back, 1, { lat: 52.007, lng: 21.0 }), 1); // po zawróceniu, przed skrętem
+  assert.equal(advanceStep(back, 1, { lat: 52.002, lng: 21.0 }), 2); // skręt już za nami
+});
+
+test('stepText: daleki cel nie brzmi jak „dojechałeś”', () => {
+  assert.equal(stepText({ type: 'arrive' }), 'Cel przed Tobą');
 });

@@ -53,6 +53,13 @@ export function useRouteDetail(id) {
     return result;
   }, [mergeStops, refreshPending, reloadList]);
 
+  // Odhaczenie z innego ekranu (dowód dostawy) albo wysyłka w tle — bez czekania na odświeżenie z serwera.
+  useEffect(() => outbox.subscribe((routeId, result) => {
+    if (routeId !== id) return;
+    if (result) handleFlushResult(result).catch(() => {});
+    else refreshPending().catch(() => {});
+  }), [id, handleFlushResult, refreshPending]);
+
   // Dowody dostawy: wysyłka kolejki zdjęć i podpisów; odrzucone wpisy dostają czytelny komunikat.
   const flushProofs = useCallback(async () => {
     const result = await proofQueue.flush(id);
@@ -63,7 +70,8 @@ export function useRouteDetail(id) {
     return result;
   }, [id]);
 
-  const flushOutbox = useCallback(async () => handleFlushResult(await outbox.flush(id)), [id, handleFlushResult]);
+  // Stan po wysyłce przychodzi przez subskrypcję powyżej.
+  const flushOutbox = useCallback(() => outbox.flush(id), [id]);
 
   const load = useCallback(async ({ silent = false } = {}) => {
     try {

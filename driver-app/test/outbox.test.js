@@ -137,3 +137,21 @@ test('effectiveDone: stan serwera z nałożonymi niewysłanymi decyzjami', () =>
   assert.deepEqual(effectiveDone(stops, pending), [false, false, true]);
   assert.deepEqual(effectiveDone(stops, []), [true, false, false]);
 });
+
+test('subscribe: inny ekran dowiaduje się o odhaczeniu i o wyniku wysyłki', async () => {
+  const box = createOutbox({
+    store: createMemoryOutboxStore(),
+    api: {
+      fetchRoute: async () => ({ status: 'w_realizacji', stops: [{}] }),
+      toggleStopComplete: async () => ({ stops: [{ completedAt: 'x' }] }),
+    },
+  });
+  const events = [];
+  const off = box.subscribe((routeId, result) => events.push([routeId, result?.stops?.[0]?.completedAt ?? null]));
+  await box.setDesired('r', 0, true);
+  await box.flush('r');
+  assert.deepEqual(events, [['r', null], ['r', 'x']]);
+  off();
+  await box.setDesired('r', 0, false);
+  assert.equal(events.length, 2);
+});

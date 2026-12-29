@@ -3,10 +3,13 @@
 // i zjeździe z trasy (najwyżej co MIN_REFETCH_MS) — bez zapytań co sekundę. Śledzenie w tle (tracking/) jest osobne.
 import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { fetchNavigation } from '../api/driver.js';
 import { advanceStep, distanceToUpcoming, hasArrived, isOffRoute, upcomingStep } from '../lib/navSteps.js';
 
 const MIN_REFETCH_MS = 15_000;
+const SERVER_LAG_RETRY_MS = 5_000; // serwer jeszcze nie przyjął odhaczenia
+const AWAKE_TAG = 'stop-navigation';
 const WATCH = { accuracy: Location.Accuracy.High, timeInterval: 3000, distanceInterval: 10 };
 
 export function useStopNavigation({ routeId, stopIndex, stop, enabled }) {
@@ -16,6 +19,16 @@ export function useStopNavigation({ routeId, stopIndex, stop, enabled }) {
   const [error, setError] = useState('');
   const fetching = useRef(false);
   const lastFetch = useRef(0);
+  const target = useRef(0); // numer celu: odpowiedź dla poprzedniego przystanku jest odrzucana
+  const retryTimer = useRef(null);
+  const [retry, setRetry] = useState(0); // ponawia zapytanie, gdy pozycja się nie zmienia (kierowca stoi)
+
+  // Ekran nie gaśnie, dopóki pokazujemy nawigację.
+  useEffect(() => {
+    if (!enabled) return undefined;
+    activateKeepAwakeAsync(AWAKE_TAG).catch(() => {});
+    return () => { Promise.resolve(deactivateKeepAwake(AWAKE_TAG)).catch(() => {}); };
+  }, [enabled]);
 
   // GPS na pierwszym planie (uprawnienie dostaje się przy starcie trasy; bez niego po prostu brak pozycji).
   useEffect(() => {
@@ -47,6 +60,9 @@ export function useStopNavigation({ routeId, stopIndex, stop, enabled }) {
     setStepIdx(0);
     setError('');
     lastFetch.current = 0;
+    fetching.current = false;
+    target.current += 1;
+    return () => clearTimeout(retryTimer.current);
   }, [stopIndex, routeId]);
 
   const lat = pos?.lat;
@@ -60,16 +76,33 @@ export function useStopNavigation({ routeId, stopIndex, stop, enabled }) {
 
     fetching.current = true;
     lastFetch.current = Date.now();
+    const asked = target.current;
+    const retryIn = (ms) => {
+      clearTimeout(retryTimer.current);
+      retryTimer.current = setTimeout(() => {
+        lastFetch.current = 0;
+        setRetry((n) => n + 1);
+      }, ms);
+    };
     fetchNavigation(routeId, lat, lng)
       .then((data) => {
-        if (data.stopIndex == null || data.stopIndex !== stopIndex) return;
+        if (asked !== target.current) return;
+        if (data.stopIndex !== stopIndex) {
+          setError('Czekam, aż serwer przyjmie odhaczenie…');
+          retryIn(SERVER_LAG_RETRY_MS);
+          return;
+        }
         setNav(data);
         setStepIdx(0);
         setError('');
       })
-      .catch((err) => setError(err?.message || 'Nie udało się wyznaczyć trasy'))
-      .finally(() => { fetching.current = false; });
-  }, [enabled, routeId, stopIndex, lat, lng, nav]);
+      .catch((err) => {
+        if (asked !== target.current) return;
+        setError(err?.message || 'Nie udało się wyznaczyć trasy');
+        retryIn(MIN_REFETCH_MS);
+      })
+      .finally(() => { if (asked === target.current) fetching.current = false; });
+  }, [enabled, routeId, stopIndex, lat, lng, nav, retry]);
 
   // Przesuwanie bieżącego kroku po minięciu manewru.
   useEffect(() => {

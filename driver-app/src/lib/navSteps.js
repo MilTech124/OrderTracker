@@ -47,7 +47,7 @@ export function stepText(step) {
     case 'arrive':
       if (step.modifier === 'left') return 'Cel po lewej stronie';
       if (step.modifier === 'right') return 'Cel po prawej stronie';
-      return 'Dojechałeś do celu';
+      return 'Cel przed Tobą';
     case 'fork': return `Na rozwidleniu trzymaj się ${step.modifier?.includes('left') ? 'lewej' : 'prawej'}`;
     case 'merge': return 'Włącz się do ruchu';
     case 'end of road': return mod ? `Na końcu drogi skręć ${mod}` : 'Na końcu drogi skręć';
@@ -70,13 +70,56 @@ export function upcomingStep(nav, idx) {
   return nav.steps[Math.min(idx + 1, nav.steps.length - 1)];
 }
 
-/** Przesuwa indeks bieżącego kroku po minięciu manewrów (ostatni krok — dojazd — zostaje). */
+const M_PER_DEG = 111_320;
+const SAME_PLACE_M = 10;
+
+/**
+ * Rzut punktu na linię trasy [[lng,lat],…], licząc od `from` metrów od jej początku.
+ * Zwraca { dist, along }: odległość od linii i metry od początku trasy. Gdy linia mija punkt kilka razy
+ * (tam i z powrotem tą samą drogą), wygrywa pierwsze przejście — inaczej powrót „zaliczałby” manewry.
+ */
+function projectOnLine(coordinates, point, from = 0) {
+  const kx = M_PER_DEG * Math.cos((point.lat * Math.PI) / 180);
+  const xy = ([lng, lat]) => [(lng - point.lng) * kx, (lat - point.lat) * M_PER_DEG];
+  const hits = [];
+  let start = 0;
+  let prev = xy(coordinates[0]);
+  for (let i = 1; i < coordinates.length || i === 1; i += 1) {
+    const next = xy(coordinates[i] ?? coordinates[0]);
+    const dx = next[0] - prev[0];
+    const dy = next[1] - prev[1];
+    const length = Math.hypot(dx, dy);
+    if (start + length >= from) {
+      const min = length ? Math.max(0, (from - start) / length) : 0;
+      const t = length ? Math.min(1, Math.max(min, -(prev[0] * dx + prev[1] * dy) / (length * length))) : 0;
+      hits.push({ dist: Math.hypot(prev[0] + t * dx, prev[1] + t * dy), along: start + t * length });
+    }
+    start += length;
+    prev = next;
+  }
+  const nearest = hits.reduce((m, h) => Math.min(m, h.dist), Infinity);
+  return hits.find((h) => h.dist <= nearest + SAME_PLACE_M) || { dist: Infinity, along: from };
+}
+
+/**
+ * Przesuwa indeks bieżącego kroku po minięciu manewrów (ostatni krok — dojazd — zostaje). Manewr jest miniony,
+ * gdy kierowca jest tuż przy nim ALBO dalej wzdłuż trasy: odczyt GPS bywa rzadszy niż promień 30 m.
+ */
 export function advanceStep(nav, idx, pos) {
   if (!nav?.steps?.length || !pos) return idx;
+  const line = nav.coordinates?.length ? nav.coordinates : null;
+  const alongOf = (at, from) => (line && at ? projectOnLine(line, at, from).along : from);
+  let from = 0;
+  for (let k = 1; k <= idx; k += 1) from = alongOf(loc(nav.steps[k]), from);
+  const me = line ? projectOnLine(line, pos, Math.max(0, from - MANEUVER_PASSED_M)) : null;
   let i = idx;
   while (i + 1 < nav.steps.length - 1) {
     const at = loc(nav.steps[i + 1]);
-    if (!at || haversineMeters(pos, at) > MANEUVER_PASSED_M) break;
+    if (!at) break;
+    const along = alongOf(at, from);
+    const passed = me && me.dist <= OFF_ROUTE_M && me.along >= along - MANEUVER_PASSED_M;
+    if (!passed && haversineMeters(pos, at) > MANEUVER_PASSED_M) break;
+    from = along;
     i += 1;
   }
   return i;
@@ -88,15 +131,10 @@ export function distanceToUpcoming(nav, idx, pos) {
   return at && pos ? haversineMeters(pos, at) : null;
 }
 
-/** Czy pozycja jest dalej niż `threshold` od linii trasy [[lng,lat],…] (trasa jest gęsta, więc sprawdzamy wierzchołki). */
+/** Czy pozycja jest dalej niż `threshold` od linii trasy [[lng,lat],…] (liczone do odcinków: na prostej wierzchołki są rzadkie). */
 export function isOffRoute(coordinates, pos, threshold = OFF_ROUTE_M) {
   if (!coordinates?.length || !pos) return false;
-  let min = Infinity;
-  for (const [lng, lat] of coordinates) {
-    const d = haversineMeters(pos, { lat, lng });
-    if (d < min) min = d;
-  }
-  return min > threshold;
+  return projectOnLine(coordinates, pos).dist > threshold;
 }
 
 export function hasArrived(pos, stop, radius = ARRIVED_M) {

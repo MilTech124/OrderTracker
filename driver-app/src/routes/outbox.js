@@ -19,6 +19,9 @@ export function createOutbox({ store, api }) {
   // Trasy, dla których ostatnia próba skończyła się niejednoznacznie (brak odpowiedzi) → najpierw świeży GET.
   const ambiguous = new Set();
   const flushing = new Set();
+  // Ekrany z tą samą trasą (trasa, dowód dostawy) mają osobne stany — outbox mówi im o zmianach.
+  const listeners = new Set();
+  const emit = (routeId, result) => listeners.forEach((fn) => fn(routeId, result));
 
   const toDone = (stops) => (stops || []).map((s) => !!s.completedAt);
 
@@ -31,6 +34,13 @@ export function createOutbox({ store, api }) {
     /** Zapisuje decyzję kierowcy (odhaczone / cofnięte); nowa decyzja zastępuje starszą dla tego przystanku. */
     async setDesired(routeId, stopIndex, desiredDone) {
       await store.put({ routeId, stopIndex, desiredDone });
+      emit(routeId);
+    },
+
+    /** fn(routeId, wynik wysyłki?) po każdej nowej decyzji i po wysyłce; zwraca funkcję wypisującą. */
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
     },
 
     pending: (routeId) => store.list(routeId),
@@ -47,11 +57,15 @@ export function createOutbox({ store, api }) {
       flushing.add(routeId);
       let sent = 0;
       let lastStops = null;
-      const finish = async (extra = {}) => ({ sent, remaining: await store.count(routeId), ...(lastStops ? { stops: lastStops } : {}), ...extra });
+      const finish = async (extra = {}) => {
+        const result = { sent, remaining: await store.count(routeId), ...(lastStops ? { stops: lastStops } : {}), ...extra };
+        emit(routeId, result);
+        return result;
+      };
 
       try {
         let entries = await store.list(routeId);
-        if (!entries.length) return await finish();
+        if (!entries.length) return { sent: 0, remaining: 0 };
 
         // Stan serwera: świeży GET, jeśli nie znamy go albo poprzednia próba była niejednoznaczna.
         if (!known.has(routeId) || ambiguous.has(routeId)) {

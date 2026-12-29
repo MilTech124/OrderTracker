@@ -454,7 +454,7 @@ export default function DriverRoute() {
               onPress={() => (followingUrl ? deliverAndNavigate(nextIdx, followingUrl) : d.toggleStop(nextIdx))}
             />
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Button label={inAppNav ? 'Google Maps' : 'Nawiguj'} icon={Navigation} variant="dark" size="main" disabled={!nextUrl} onPress={() => openNavigation(nextUrl)} style={{ flex: 1 }} />
+              <Button label={inAppNav ? apps.find((a) => a.id === navApp)?.label ?? 'Nawiguj' : 'Nawiguj'} icon={Navigation} variant="dark" size="main" disabled={!nextUrl} onPress={() => openNavigation(nextUrl)} style={{ flex: 1 }} />
               <Button
                 label={proofCount ? `Dowód (${proofCount})` : 'Dowód'}
                 icon={Camera}
