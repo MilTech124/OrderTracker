@@ -144,7 +144,7 @@ export default function IntegrationPage() {
         </aside>
 
         {/* Główna kolumna */}
-        <article className="max-w-3xl space-y-12 text-slate-700">
+        <article className="min-w-0 max-w-3xl space-y-12 text-slate-700">
           {/* ── 1. Jak to działa ─────────────────────────────────────────────── */}
           <Section id="jak-dziala" icon={Send} title="Jak to działa">
             <p className="leading-relaxed">

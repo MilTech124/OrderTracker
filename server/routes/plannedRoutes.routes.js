@@ -645,6 +645,14 @@ router.patch('/:id/status', async (req, res, next) => {
       });
     }
 
+    // Ta sama reguła co w aplikacji kierowcy: jeden kierowca — jedna trasa w realizacji.
+    if (status === 'w_realizacji' && route.driverId) {
+      const busy = await Model.exists({ driverId: route.driverId, status: 'w_realizacji', _id: { $ne: route._id } });
+      if (busy) {
+        return res.status(409).json({ error: 'Ten kierowca ma już inną trasę w realizacji — zakończ ją przed startem kolejnej' });
+      }
+    }
+
     // Atomowo, z warunkiem na poprzedni status — dwa równoczesne kliknięcia (admin + kierowca)
     // nie wykonają przejścia podwójnie.
     const updated = await Model.findOneAndUpdate(
